@@ -187,6 +187,17 @@ func ResolveSCIMTokenNamespace(client *rancher.Client, providerName string) (str
 		return namespace, nil
 	}
 
+	servable, _, err := VerifySCIMServable(client)
+	if err != nil {
+		return "", err
+	}
+
+	if !servable {
+		tokenNamespaceCache[key] = SCIMTokenSecretNamespace
+
+		return SCIMTokenSecretNamespace, nil
+	}
+
 	namespace, err := probeSCIMTokenNamespace(client, providerName)
 	if err != nil {
 		return "", err
@@ -405,24 +416,34 @@ func VerifyExpectedBuildType(client *rancher.Client) error {
 
 // VerifySCIMServable reports whether the Rancher server serves the SCIM endpoints, and why it does not when it cannot
 func VerifySCIMServable(client *rancher.Client) (bool, string, error) {
-	feature, err := client.Management.Feature.ByID(SCIMFeatureFlag)
+	feature, err := client.WranglerContext.Mgmt.Feature().Get(SCIMFeatureFlag, metav1.GetOptions{})
 	if err != nil {
-		return false, "", err
+		return false, "", fmt.Errorf("reading the %s feature: %w", SCIMFeatureFlag, err)
 	}
 
-	if feature.Value != nil && *feature.Value {
-		return true, "", nil
-	}
-
-	if feature.Status != nil && feature.Status.Prime {
-		prime, err := rancherserver.IsRancherPrimeBuild(client)
+	prime := true
+	if feature.Status.Prime {
+		prime, err = rancherserver.IsRancherPrimeBuild(client)
 		if err != nil {
 			return false, "", err
 		}
+	}
 
-		if !prime {
-			return false, fmt.Sprintf("The %s feature is Prime only and this Rancher server reports a community build, so the SCIM endpoints answer 404", SCIMFeatureFlag), nil
-		}
+	if !prime {
+		return false, fmt.Sprintf("The %s feature is Prime only and this Rancher server reports a community build, so the SCIM endpoints answer 404", SCIMFeatureFlag), nil
+	}
+
+	enabled := feature.Status.Default
+	if feature.Spec.Value != nil {
+		enabled = *feature.Spec.Value
+	}
+
+	if feature.Status.LockedValue != nil {
+		enabled = *feature.Status.LockedValue
+	}
+
+	if enabled {
+		return true, "", nil
 	}
 
 	return false, fmt.Sprintf("The %s feature is disabled on this Rancher server, so the SCIM endpoints answer 404", SCIMFeatureFlag), nil
