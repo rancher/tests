@@ -22,8 +22,9 @@ import (
 )
 
 const (
-	DummyUserName = "dummyuser1"
-	DummyPassword = "DummyPassword1!"
+	ProviderRefreshErrorAnnotation = "cattle.io/provider-refresh-error"
+	DummyUserName                  = "dummyuser1"
+	DummyPassword                  = "DummyPassword1!"
 )
 
 // CreateUser creates a user using wrangler context
@@ -406,4 +407,114 @@ func FindUserPrincipalName(user *v3.User, providerName string) (string, error) {
 	}
 
 	return "", fmt.Errorf("user %q holds no %s principal", user.Username, providerName)
+}
+
+// WaitForUserAttributeAnnotation polls the user's UserAttribute until it carries the given annotation and returns the UserAttribute
+func WaitForUserAttributeAnnotation(client *rancher.Client, userID, key string) (*v3.UserAttribute, error) {
+	var attribute *v3.UserAttribute
+
+	err := kwait.PollUntilContextTimeout(context.Background(), defaults.FiveSecondTimeout, defaults.FiveMinuteTimeout, true,
+		func(ctx context.Context) (bool, error) {
+			var getErr error
+			attribute, getErr = client.WranglerContext.Mgmt.UserAttribute().Get(userID, metav1.GetOptions{})
+			if getErr != nil {
+				return false, getErr
+			}
+
+			_, found := attribute.Annotations[key]
+
+			return found, nil
+		})
+	if kwait.Interrupted(err) {
+		return nil, fmt.Errorf("the UserAttribute of %s never carried annotation %s: %w", userID, key, err)
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("reading the UserAttribute of %s: %w", userID, err)
+	}
+
+	return attribute, nil
+}
+
+// VerifyUserRetained polls the user for the given period and errors if it is deleted before the period ends
+func VerifyUserRetained(client *rancher.Client, userID string, period time.Duration) error {
+	err := kwait.PollUntilContextTimeout(context.Background(), defaults.FiveSecondTimeout, period, true,
+		func(ctx context.Context) (bool, error) {
+			_, err := client.WranglerContext.Mgmt.User().Get(userID, metav1.GetOptions{})
+			if k8serrors.IsNotFound(err) {
+				return false, fmt.Errorf("user %s was deleted", userID)
+			}
+
+			return false, err
+		})
+	if kwait.Interrupted(err) {
+		return nil
+	}
+
+	return err
+}
+
+// FindProviderPrincipalsInUse returns the external users and role bindings that carry a principal of the given auth provider, after any cleanup Rancher is running for it has finished
+func FindProviderPrincipalsInUse(client *rancher.Client, providerName string) ([]string, error) {
+	authConfig, err := client.WranglerContext.Mgmt.AuthConfig().Get(providerName, metav1.GetOptions{})
+	if err != nil && !apierrors.IsNotFound(err) {
+		return nil, fmt.Errorf("failed to get the %s auth config: %w", providerName, err)
+	}
+
+	if err == nil && !authConfig.Enabled && authConfig.Annotations[authactions.AuthProvCleanupAnnotationKey] == authactions.AuthProvCleanupAnnotationValUnlocked {
+		if _, err := authactions.WaitForAuthProviderAnnotationUpdate(client, providerName, authactions.AuthProvCleanupAnnotationValLocked); err != nil {
+			return nil, fmt.Errorf("waiting for Rancher to finish cleaning up the %s users and bindings: %w", providerName, err)
+		}
+	}
+
+	prefix := providerName + "_"
+
+	userList, err := extuserapi.ListUsers(client)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list users: %w", err)
+	}
+
+	var inUse []string
+	for _, user := range userList.Items {
+		hasProvider := slices.ContainsFunc(user.PrincipalIDs, func(id string) bool { return strings.HasPrefix(id, prefix) })
+		hasLocal := slices.ContainsFunc(user.PrincipalIDs, func(id string) bool { return strings.HasPrefix(id, authactions.LocalPrincipalPrefix) })
+		if hasProvider && !hasLocal {
+			inUse = append(inUse, "user "+user.Name)
+		}
+	}
+
+	globalRoleBindings, err := client.WranglerContext.Mgmt.GlobalRoleBinding().List(metav1.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list global role bindings: %w", err)
+	}
+
+	for _, binding := range globalRoleBindings.Items {
+		if strings.HasPrefix(binding.UserPrincipalName, prefix) || strings.HasPrefix(binding.GroupPrincipalName, prefix) {
+			inUse = append(inUse, "GlobalRoleBinding "+binding.Name)
+		}
+	}
+
+	clusterBindings, err := client.WranglerContext.Mgmt.ClusterRoleTemplateBinding().List("", metav1.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list cluster role template bindings: %w", err)
+	}
+
+	for _, binding := range clusterBindings.Items {
+		if strings.HasPrefix(binding.UserPrincipalName, prefix) || strings.HasPrefix(binding.GroupPrincipalName, prefix) {
+			inUse = append(inUse, "ClusterRoleTemplateBinding "+binding.Namespace+"/"+binding.Name)
+		}
+	}
+
+	projectBindings, err := client.WranglerContext.Mgmt.ProjectRoleTemplateBinding().List("", metav1.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list project role template bindings: %w", err)
+	}
+
+	for _, binding := range projectBindings.Items {
+		if strings.HasPrefix(binding.UserPrincipalName, prefix) || strings.HasPrefix(binding.GroupPrincipalName, prefix) {
+			inUse = append(inUse, "ProjectRoleTemplateBinding "+binding.Namespace+"/"+binding.Name)
+		}
+	}
+
+	return inUse, nil
 }
