@@ -103,7 +103,7 @@ jobs:
       matrix: ${{ fromJSON(needs.prepare-matrix.outputs.matrix) }}
     name: ${{ format('v2.{0}', matrix.version) }}
     runs-on: ubuntu-latest
-    environment: ${{ matrix.version == '16' && 'head' || 'prime' }}
+    environment: ${{ matrix.version == '16' && 'latest' || 'prime' }}
     env:
       RANCHER2_PROVIDER_VERSION: "${{ vars[format('RANCHER2_PROVIDER_VERSION_2_{0}', matrix.version)] }}"
       HOSTNAME_PREFIX: "kdm-${{ matrix.version }}"
@@ -154,7 +154,7 @@ jobs:
             HB_AWS_REGION, HB_AWS_REGION
             HB_TERRAFORM_VERSION, HB_TERRAFORM_VERSION
             HB_RANCHER_ADMIN_PASSWORD, HB_RANCHER_ADMIN_PASSWORD
-            HB_RANCHER_VERSION_2_16_HEAD, HB_RANCHER_VERSION_2_16_HEAD
+            HB_RELEASED_RANCHER_VERSION_2_16, HB_RELEASED_RANCHER_VERSION_2_16
             HB_RELEASED_RANCHER_VERSION_2_15, HB_RELEASED_RANCHER_VERSION_2_15
             HB_RELEASED_RANCHER_VERSION_2_14, HB_RELEASED_RANCHER_VERSION_2_14
             HB_RELEASED_RANCHER_VERSION_2_13, HB_RELEASED_RANCHER_VERSION_2_13
@@ -162,6 +162,8 @@ jobs:
             HB_RELEASED_RANCHER_CHART_VERSION_2_15, HB_RELEASED_RANCHER_CHART_VERSION_2_15
             HB_RELEASED_RANCHER_CHART_VERSION_2_14, HB_RELEASED_RANCHER_CHART_VERSION_2_14
             HB_RELEASED_RANCHER_CHART_VERSION_2_13, HB_RELEASED_RANCHER_CHART_VERSION_2_13
+            HB_RKE2_VERSION_2_16, HB_RKE2_VERSION_2_16
+            HB_K3S_VERSION_2_16, HB_K3S_VERSION_2_16
             HB_RKE2_VERSION_2_15, HB_RKE2_VERSION_2_15
             HB_K3S_VERSION_2_15, HB_K3S_VERSION_2_15
             HB_RKE2_VERSION_2_14, HB_RKE2_VERSION_2_14
@@ -238,7 +240,6 @@ jobs:
             ${{ 
               github.event.inputs.rancher_version || 
               (github.event_name == 'workflow_dispatch' && github.event.inputs.rancher_version) || 
-              (github.event.inputs.run_all_versions == 'true' && matrix.version == '16' && fromJSON(env.HB_RANCHER_VERSION_2_16_HEAD).value) ||
               (github.event.inputs.run_all_versions == 'true' && fromJSON(env[format('HB_RELEASED_RANCHER_VERSION_2_{0}', matrix.version)]).value)
             }}
 
@@ -252,25 +253,6 @@ jobs:
               (github.event_name == 'workflow_dispatch' && github.event.inputs.rancher_chart_version) || 
               (github.event.inputs.run_all_versions == 'true' && fromJSON(env[format('HB_RELEASED_RANCHER_CHART_VERSION_2_{0}', matrix.version)]).value)
             }}
-
-      - name: Set Rancher repo
-        if: matrix.version == '16'
-        uses: ./.github/actions/set-rancher-repo
-        with:
-          rancher-version: ${{ env.RANCHER_VERSION }}
-          fallback-repo: ${{ fromJSON(env.HB_RANCHER_COMMUNITY_REPO).value }}
-          is-prime: false
-          release-community-version: "2.${{ matrix.version }}"
-
-      - name: Set Rancher chart url
-        if: matrix.version == '16'
-        uses: ./.github/actions/set-rancher-chart-url
-        with:
-          rancher-repo: ${{ env.RANCHER_REPO }}
-          is-prime: false
-          community-chart-url: ${{ vars.COMMUNITY_HELM_CHART_URL }}
-          staging-chart-url: ${{ fromJSON(env.HB_STAGING_RANCHER_HELM_CHART_URL).value }}
-          fallback-chart-url: ${{ fromJSON(env.HB_RANCHER_HELM_CHART_URL).value }}
 
       - name: Get Qase ID
         id: get-qase-id
@@ -328,13 +310,13 @@ jobs:
               osUser: "${{ vars.OS_USER }}"
               osGroup: "${{ vars.OS_GROUP }}"
               rancherAgentImage: "${{ matrix.version >= '16' && '' || secrets.RANCHER_AGENT_IMAGE }}"
-              rancherChartRepository: "${{ matrix.version >= '16' && env.RANCHER_HELM_CHART_URL || secrets.RANCHER_HELM_CHART_URL }}"
+              rancherChartRepository: "${{ secrets.RANCHER_HELM_CHART_URL }}"
               rancherHostname: "${{ env.HOSTNAME_PREFIX }}.${{ secrets.AWS_ROUTE_53_ZONE }}"
               rancherImage: "${{ secrets.RANCHER_IMAGE }}"
               rancherTagVersion: "${{ env.RANCHER_VERSION }}"
               registryPassword: "${{ env.DOCKERHUB_PASSWORD }}"
               registryUsername: "${{ env.DOCKERHUB_USERNAME }}"
-              repo: "${{ matrix.version >= '16' && env.RANCHER_REPO || secrets.RANCHER_REPO }}"
+              repo: "${{ secrets.RANCHER_REPO }}"
               rke2Version: "${{ vars[format('RKE2_VERSION_2_{0}', matrix.version)] }}"
           terratest:
             pathToRepo: "${{ secrets.PATH_TO_REPO }}"
