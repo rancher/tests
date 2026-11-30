@@ -17,6 +17,7 @@ import (
 	"github.com/rancher/shepherd/extensions/cloudcredentials/vsphere"
 	"github.com/rancher/tests/actions/cloudprovider"
 	"github.com/rancher/tests/actions/config/defaults"
+	"github.com/rancher/tests/actions/images"
 	"github.com/rancher/tests/actions/machinepools"
 	"github.com/rancher/tests/actions/provisioninginput"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -45,6 +46,8 @@ type LoadCredentialConfigFunc func(cattleConfig map[string]any) (cloudcredential
 type MachinePoolFunc func(machineConfig machinepools.MachineConfigs, generatedPoolName, namespace string) []unstructured.Unstructured
 type MachineRolesFunc func(machineConfig machinepools.MachineConfigs) []machinepools.Roles
 type OSNamesFunc func(client *rancher.Client, cloudCredential cloudcredentials.CloudCredential, machineConfigs machinepools.MachineConfigs) ([]string, error)
+type ImagePackerConfigFunc func(credential cloudcredentials.CloudCredential, job images.Job) (images.PackerConfig, error)
+type RenameImageFunc func(credential cloudcredentials.CloudCredential, artifact, newName, description string) (string, error)
 type VerifyCloudProviderFunc func(t *testing.T, client *rancher.Client, clusterObject *steveV1.SteveAPIObject)
 
 type Provider struct {
@@ -58,6 +61,9 @@ type Provider struct {
 	VerifyCloudProviderFunc            VerifyCloudProviderFunc
 	GetMachineRolesFunc                MachineRolesFunc
 	GetOSNamesFunc                     OSNamesFunc
+	// Image update functions, only set for providers that support updating images with packer.
+	ImagePackerConfigFunc ImagePackerConfigFunc
+	RenameImageFunc       RenameImageFunc
 }
 
 // GetProviderFromConfig returns the Terraform and downstream providers, each defaulting to AWS.
@@ -129,6 +135,8 @@ func CreateProvider(name string) Provider {
 			VerifyCloudProviderFunc:            cloudprovider.VerifyAWSCloudProvider,
 			GetMachineRolesFunc:                machinepools.GetAWSMachineRoles,
 			GetOSNamesFunc:                     machinepools.GetAWSOSNames,
+			ImagePackerConfigFunc:              images.AWSImagePackerConfig,
+			RenameImageFunc:                    images.RenameAWSImage,
 		}
 	case name == AzureProvider:
 		provider = Provider{

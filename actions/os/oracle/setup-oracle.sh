@@ -2,20 +2,33 @@
 
 set -euo pipefail
 
+export PATH="$PATH:/usr/local/bin"
+
 USERNAME=""
 PASSWORD=""
 SSH_PUBLIC_KEY=""
 USER_HOME=""
 USER_GROUP=""
 
+ARCH=$(uname -m)
+if [[ $ARCH == "x86_64" ]]; then
+	ARCH="amd64"
+elif [[ $ARCH == "arm64" || $ARCH == "aarch64" ]]; then
+	ARCH="arm64"
+fi
+
 validate_args() {
-	if [[ "$#" -ne 3 ]]; then
+	if [[ "$#" -eq 0 ]]; then
+		USERNAME=${IMAGE_USERNAME:-}
+		PASSWORD=${IMAGE_PASSWORD:-}
+		SSH_PUBLIC_KEY=${IMAGE_SSH_PUBLIC_KEY:-}
+	elif [[ "$#" -eq 3 ]]; then
+		USERNAME=$1
+		PASSWORD=$2
+		SSH_PUBLIC_KEY=$3
+	else
 		usage
 	fi
-
-	USERNAME=$1
-	PASSWORD=$2
-	SSH_PUBLIC_KEY=$3
 
 	if [[ -z "$PASSWORD" || -z "$SSH_PUBLIC_KEY" ]]; then
 		echo "Password and SSH public key must be non-empty." >&2
@@ -56,7 +69,7 @@ configure_ssh_key() {
 }
 
 install_packages() {
-	sudo dnf update -y
+	sudo dnf -q -y update
 	sudo dnf install -y cloud-init iptables grubby vim-enhanced yq curl wget jq
     
 	install_helm
@@ -77,8 +90,7 @@ install_docker() {
 	sudo dnf config-manager --add-repo https://download.docker.com/linux/rhel/docker-ce.repo
 	sudo dnf install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 
-	sudo systemctl enable --now docker
-	sudo systemctl start docker
+	sudo systemctl enable docker
 	sudo usermod -aG docker "$USERNAME"
 }
 
@@ -91,15 +103,15 @@ install_kubectl() {
 }
 
 disable_nm_cloud_setup() {
-	sudo systemctl disable nm-cloud-setup
-	sudo systemctl stop nm-cloud-setup
-	sudo systemctl disable nm-cloud-setup.timer
-	sudo systemctl stop nm-cloud-setup.timer
+	sudo systemctl disable nm-cloud-setup || true
+	sudo systemctl stop nm-cloud-setup || true
+	sudo systemctl disable nm-cloud-setup.timer || true
+	sudo systemctl stop nm-cloud-setup.timer || true
 }
 
 disable_firewalld() {
-	sudo systemctl stop firewalld
-	sudo systemctl disable firewalld
+	sudo systemctl stop firewalld || true
+	sudo systemctl disable firewalld || true
 }
 
 configure_sudoers() {
@@ -151,6 +163,7 @@ main() {
 
 usage() {
 	echo "Usage: $0 <USERNAME> <PASSWORD> <ssh-public-key>" >&2
+	echo "Or set the IMAGE_* environment variables and pass no arguments." >&2
 	exit 2
 }
 

@@ -16,13 +16,17 @@ elif [[ $ARCH == "arm64" || $ARCH == "aarch64" ]]; then
 fi
 
 validate_args() {
-	if [[ "$#" -ne 3 ]]; then
+	if [[ "$#" -eq 0 ]]; then
+		USERNAME=${IMAGE_USERNAME:-}
+		PASSWORD=${IMAGE_PASSWORD:-}
+		SSH_PUBLIC_KEY=${IMAGE_SSH_PUBLIC_KEY:-}
+	elif [[ "$#" -eq 3 ]]; then
+		USERNAME=$1
+		PASSWORD=$2
+		SSH_PUBLIC_KEY=$3
+	else
 		usage
 	fi
-
-	USERNAME=$1
-	PASSWORD=$2
-	SSH_PUBLIC_KEY=$3
 
 	if [[ -z "$PASSWORD" || -z "$SSH_PUBLIC_KEY" ]]; then
 		echo "Password and SSH public key must be non-empty." >&2
@@ -64,7 +68,7 @@ configure_ssh_key() {
 }
 
 install_packages() {
-	sudo apt update
+	sudo apt-get -qq update
 	sudo apt install -y cloud-init iptables vim yq curl jq wget
 
 	install_helm
@@ -93,12 +97,12 @@ Components: main
 Signed-By: /etc/apt/keyrings/helm.asc
 EOF
 
-	sudo apt update
+	sudo apt-get -qq update
 	sudo apt install -y helm
 }
 
 install_docker() {
-	sudo apt update
+	sudo apt-get -qq update
 	sudo apt install -y ca-certificates curl
 	sudo install -m 0755 -d /etc/apt/keyrings
 	sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
@@ -113,11 +117,10 @@ Architectures: $(dpkg --print-architecture)
 Signed-By: /etc/apt/keyrings/docker.asc
 EOF
 
-	sudo apt update
+	sudo apt-get -qq update
 	sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 
 	sudo systemctl enable docker
-	sudo systemctl start docker
 
 	sudo usermod -aG docker "$USERNAME"
 }
@@ -163,6 +166,7 @@ cleanup_image() {
 
 usage() {
 	echo "Usage: $0 <username> <password> <ssh-public-key>" >&2
+	echo "Or set the IMAGE_* environment variables and pass no arguments." >&2
 	exit 2
 }
 

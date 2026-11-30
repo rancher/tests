@@ -2,6 +2,8 @@
 
 set -euo pipefail
 
+export PATH="$PATH:/usr/local/bin"
+
 REGISTRATION_CODE=""
 EMAIL=""
 USERNAME=""
@@ -18,15 +20,21 @@ elif [[ $ARCH == "arm64" || $ARCH == "aarch64" ]]; then
 fi
 
 validate_args() {
-	if [[ "$#" -ne 5 ]]; then
+	if [[ "$#" -eq 0 ]]; then
+		REGISTRATION_CODE=${IMAGE_SLES_REGISTRATION_CODE:-}
+		EMAIL=${IMAGE_SLES_EMAIL:-}
+		USERNAME=${IMAGE_USERNAME:-}
+		PASSWORD=${IMAGE_PASSWORD:-}
+		SSH_PUBLIC_KEY=${IMAGE_SSH_PUBLIC_KEY:-}
+	elif [[ "$#" -eq 5 ]]; then
+		REGISTRATION_CODE=$1
+		EMAIL=$2
+		USERNAME=$3
+		PASSWORD=$4
+		SSH_PUBLIC_KEY=$5
+	else
 		usage
 	fi
-
-	REGISTRATION_CODE=$1
-	EMAIL=$2
-	USERNAME=$3
-	PASSWORD=$4
-	SSH_PUBLIC_KEY=$5
 
 	if [[ -z "$REGISTRATION_CODE" || -z "$EMAIL" || -z "$PASSWORD" || -z "$SSH_PUBLIC_KEY" ]]; then
 		echo "All five inputs must be non-empty." >&2
@@ -44,11 +52,14 @@ validate_args() {
 	fi
 }
 
+ZYPP=(sudo env ZYPP_LOCK_TIMEOUT=600)
+
 register_system() {
 	SLES_VERSION=$(awk -F'"' '/^VERSION_ID=/ {print $2}' /etc/os-release)
-	
-	sudo SUSEConnect -r "$REGISTRATION_CODE" -e "$EMAIL"
-	sudo SUSEConnect -p "SLES/$SLES_VERSION/$(uname -m)" -r "$REGISTRATION_CODE"
+
+	sudo cloud-init status --wait >/dev/null 2>&1 || true
+	"${ZYPP[@]}" SUSEConnect -r "$REGISTRATION_CODE" -e "$EMAIL"
+	"${ZYPP[@]}" SUSEConnect -p "SLES/$SLES_VERSION/$(uname -m)" -r "$REGISTRATION_CODE"
 }
 
 create_user() {
@@ -79,10 +90,10 @@ disable_firewalld() {
 }
 
 install_packages() {
-	sudo zypper refresh
-	sudo zypper update -y
+	"${ZYPP[@]}" zypper -q refresh
+	"${ZYPP[@]}" zypper -q update -y
 
-	sudo zypper install -y cloud-init vim wget curl
+	"${ZYPP[@]}" zypper install -y cloud-init vim wget curl
 
 	install_yq
 	install_helm
@@ -104,9 +115,8 @@ install_helm() {
 }
 
 install_docker() {
-	sudo zypper install -y docker
+	"${ZYPP[@]}" zypper install -y docker
 	sudo systemctl enable docker
-	sudo systemctl start docker
 
 	sudo usermod -aG docker "$USERNAME"
 }
@@ -153,6 +163,7 @@ cleanup_image() {
 
 usage() {
 	echo "Usage: $0 <registration-code> <email> <username> <password> <ssh-public-key>" >&2
+	echo "Or set the IMAGE_* environment variables and pass no arguments." >&2
 	exit 2
 }
 
