@@ -1,0 +1,125 @@
+name: Update OS Images
+
+# Uses packer to build refreshed copies of the hostbusters OS images with the scripts in actions/os.
+# The same logic runs locally: see validation/recurring/imageupdater/README.md
+
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: "Cloud provider"
+        required: true
+        default: "aws"
+        type: choice
+        options:
+          - aws
+      tag:
+        description: "Tag of the images to update, 'key' or 'key=value'"
+        required: true
+        default: "hostbusters"
+        type: string
+      ssh_user:
+        description: "SSH user packer logs in with on the base image(s)"
+        required: true
+        type: string
+      name_prefix:
+        description: "Prefix for new image names: '<prefix> <os>-<version> <timestamp>'"
+        required: true
+        default: "[Hostbusters]"
+        type: string
+      base_image:
+        description: "Optional override: image ID (AMI) to use as the base instead of discovering by tag"
+        required: false
+        type: string
+      os:
+        description: "OS of the override image as <name>-<major version>, e.g. ubuntu-26 (required with base_image)"
+        required: false
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6
+
+      - name: Setup Go
+        uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 #v6
+        with:
+          go-version-file: "./go.mod"
+
+      - name: Setup Packer
+        uses: hashicorp/setup-packer@ce93c3c08a6c2ff2275bf4b54ff0d9a75f6c9789 #v3.4.0
+
+      - name: Configure AWS credentials
+        if: inputs.provider == 'aws'
+        uses: aws-actions/configure-aws-credentials@8df5847569e6427dd6c4fb1cf565c83acfa8afa7 #v6
+        with:
+          role-to-assume: ${{ secrets.IAM_ROLE }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      # Secret names below are placeholders for the Secrets Manager entries holding the
+      # script arguments; each is exported as an env var of the same name.
+      - name: Get script arguments from Secrets Manager
+        uses: aws-actions/aws-secretsmanager-get-secrets@3a411b6ec5cace3d626412dd917e7bfeac242cfa #v3
+        with:
+          secret-ids: |
+            HB_AWS_REGION, HB_AWS_REGION
+            HB_AWS_ACCESS_KEY, ${{ secrets.AWS_ACCESS_KEY_ID }}
+            HB_AWS_SECRET_KEY, ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+            HB_IMAGE_USERNAME, HB_IMAGE_USERNAME
+            HB_IMAGE_PASSWORD, HB_IMAGE_PASSWORD
+            HB_IMAGE_SSH_PUBLIC_KEY, HB_IMAGE_SSH_PUBLIC_KEY
+            HB_RHSM_ORG, HB_RHSM_ORG
+            HB_RHSM_ACTIVATION_KEY, HB_RHSM_ACTIVATION_KEY
+            HB_SLES_REGISTRATION_CODE, HB_SLES_REGISTRATION_CODE
+            HB_SLES_EMAIL, HB_SLES_EMAIL
+
+      - name: Masking Secrets
+        uses: ./.github/actions/mask-secrets
+        with:
+          secret-env-vars: |
+            HB_AWS_REGION
+            HB_AWS_ACCESS_KEY
+            HB_AWS_SECRET_KEY
+            HB_IMAGE_USERNAME
+            HB_IMAGE_PASSWORD
+            HB_IMAGE_SSH_PUBLIC_KEY
+            HB_RHSM_ORG
+            HB_RHSM_ACTIVATION_KEY
+            HB_SLES_REGISTRATION_CODE
+            HB_SLES_EMAIL
+
+      - name: Create config.yaml
+        run: |
+          cat > config.yaml <<EOF
+          awsCredentials:
+            accessKey: "$HB_AWS_ACCESS_KEY"
+            secretKey: "$HB_AWS_SECRET_KEY"
+            defaultRegion: "${{ fromJSON(env.HB_AWS_REGION).value }}"
+          EOF
+          echo "CATTLE_TEST_CONFIG=${{ github.workspace }}/config.yaml" >> "$GITHUB_ENV"
+
+      - name: Update image
+        env:
+          PROVIDER: ${{ inputs.provider }}
+          TAG: ${{ inputs.tag }}
+          BASE_IMAGE: ${{ inputs.base_image }}
+          OS_NAME: ${{ inputs.os }}
+          NAME_PREFIX: ${{ inputs.name_prefix }}
+          SSH_USER: ${{ inputs.ssh_user }}
+          IMAGE_USERNAME: ${{ fromJSON(env.HB_IMAGE_USERNAME).value }}
+          IMAGE_PASSWORD: ${{ fromJSON(env.HB_IMAGE_PASSWORD).value }}
+          IMAGE_SSH_PUBLIC_KEY: ${{ fromJSON(env.HB_IMAGE_SSH_PUBLIC_KEY).value }}
+          IMAGE_RHSM_ORG: ${{ fromJSON(env.HB_RHSM_ORG).value }}
+          IMAGE_RHSM_ACTIVATION_KEY: ${{ fromJSON(env.HB_RHSM_ACTIVATION_KEY).value }}
+          IMAGE_SLES_REGISTRATION_CODE: ${{ fromJSON(env.HB_SLES_REGISTRATION_CODE).value }}
+          IMAGE_SLES_EMAIL: ${{ fromJSON(env.HB_SLES_EMAIL).value }}
+        run: |
+          go run ./validation/recurring/imageupdater \
+            --provider "$PROVIDER" --tag "$TAG" \
+            --base-image "$BASE_IMAGE" --os "$OS_NAME" --name-prefix "$NAME_PREFIX" --ssh-user "$SSH_USER"
