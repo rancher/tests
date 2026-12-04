@@ -2,6 +2,8 @@
 
 set -euo pipefail
 
+export PATH="$PATH:/usr/local/bin"
+
 USERNAME=""
 PASSWORD=""
 SSH_PUBLIC_KEY=""
@@ -10,16 +12,29 @@ RHSM_ACTIVATION_KEY=""
 USER_HOME=""
 USER_GROUP=""
 
+ARCH=$(uname -m)
+if [[ $ARCH == "x86_64" ]]; then
+	ARCH="amd64"
+elif [[ $ARCH == "arm64" || $ARCH == "aarch64" ]]; then
+	ARCH="arm64"
+fi
+
 validate_args() {
-	if [[ "$#" -ne 5 ]]; then
+	if [[ "$#" -eq 0 ]]; then
+		USERNAME=${IMAGE_USERNAME:-}
+		PASSWORD=${IMAGE_PASSWORD:-}
+		SSH_PUBLIC_KEY=${IMAGE_SSH_PUBLIC_KEY:-}
+		RHSM_ORG=${IMAGE_RHSM_ORG:-}
+		RHSM_ACTIVATION_KEY=${IMAGE_RHSM_ACTIVATION_KEY:-}
+	elif [[ "$#" -eq 5 ]]; then
+		USERNAME=$1
+		PASSWORD=$2
+		SSH_PUBLIC_KEY=$3
+		RHSM_ORG=$4
+		RHSM_ACTIVATION_KEY=$5
+	else
 		usage
 	fi
-
-	USERNAME=$1
-	PASSWORD=$2
-	SSH_PUBLIC_KEY=$3
-	RHSM_ORG=$4
-	RHSM_ACTIVATION_KEY=$5
 
 	if [[ -z "$PASSWORD" || -z "$SSH_PUBLIC_KEY" || -z "$RHSM_ORG" || -z "$RHSM_ACTIVATION_KEY" ]]; then
 		echo "Password, SSH public key, RHSM org, and RHSM activation key must be non-empty." >&2
@@ -68,7 +83,7 @@ register_subscription() {
 
 install_packages() {
 	sudo dnf install -y https://dl.fedoraproject.org/pub/epel/epel-release-latest-10.noarch.rpm
-	sudo dnf update -y
+	sudo dnf -q -y update
 	sudo dnf install -y cloud-init iptables kernel-modules-extra vim-enhanced yq curl wget jq
 
 	install_helm
@@ -89,8 +104,7 @@ install_docker() {
 	sudo dnf config-manager --add-repo https://download.docker.com/linux/rhel/docker-ce.repo
 	sudo dnf install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 
-	sudo systemctl enable --now docker
-	sudo systemctl start docker
+	sudo systemctl enable docker
 	sudo usermod -aG docker "$USERNAME"
 }
 
@@ -112,14 +126,13 @@ configure_cloud_init() {
 }
 
 disable_firewalld() {
-	sudo systemctl stop firewalld
-	sudo systemctl disable firewalld
+	sudo systemctl stop firewalld || true
+	sudo systemctl disable firewalld || true
 }
 
 configure_kernel_modules() {
-	# RHEL 10: load br_netfilter and nf_conntrack (from kernel-modules-extra) now and on every boot.
-	sudo modprobe br_netfilter
-	sudo modprobe nf_conntrack
+	sudo modprobe br_netfilter || true
+	sudo modprobe nf_conntrack || true
 	printf 'br_netfilter\nnf_conntrack\n' | sudo tee /etc/modules-load.d/rancher-k8s.conf >/dev/null
 	sudo chmod 644 /etc/modules-load.d/rancher-k8s.conf
 }
@@ -154,6 +167,7 @@ cleanup_image() {
 
 usage() {
 	echo "Usage: $0 <username> <password> <ssh-public-key> <rhsm-org> <rhsm-activation-key>" >&2
+	echo "Or set the IMAGE_* environment variables and pass no arguments." >&2
 	exit 2
 }
 

@@ -1,8 +1,5 @@
 name: Update OS Images
 
-# Uses packer to build refreshed copies of the hostbusters OS images with the scripts in actions/os.
-# The same logic runs locally: see validation/recurring/imageupdater/README.md
-
 on:
   workflow_dispatch:
     inputs:
@@ -13,28 +10,39 @@ on:
         type: choice
         options:
           - aws
-      tag:
-        description: "Tag of the images to update, 'key' or 'key=value'"
-        required: true
-        default: "hostbusters"
-        type: string
-      ssh_user:
-        description: "SSH user packer logs in with on the base image(s)"
-        required: true
+      base_images:
+        description: 'Image list (required unless generate_all_supported_images is checked) i.e [{"id":"ami-0123","ssh_user":"ubuntu","suffix":"arm64","description":"Ubuntu base for arm64"}]'
+        required: false
         type: string
       name_prefix:
-        description: "Prefix for new image names: '<prefix> <os>-<version> <timestamp>'"
+        description: "Prefix for new image names"
         required: true
         default: "[Hostbusters]"
         type: string
-      base_image:
-        description: "Optional override: image ID (AMI) to use as the base instead of discovering by tag"
+      name_suffix:
+        description: "Default suffix i.e any additional string to append to new image names"
         required: false
         type: string
-      os:
-        description: "OS of the override image as <name>-<major version>, e.g. ubuntu-26 (required with base_image)"
+      description:
+        description: "Default description of the new images in aws"
         required: false
         type: string
+      parallel:
+        description: "Threads to use for parallel image building"
+        required: true
+        default: "4"
+        type: choice
+        options:
+          - "1"
+          - "2"
+          - "3"
+          - "4"
+          - "5"
+      generate_all_supported_images:
+        description: "Update every image listed in the HB_AWS_SUPPORTED_OS_BASES secret"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   id-token: write
@@ -62,8 +70,6 @@ jobs:
           role-to-assume: ${{ secrets.IAM_ROLE }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      # Secret names below are placeholders for the Secrets Manager entries holding the
-      # script arguments; each is exported as an env var of the same name.
       - name: Get script arguments from Secrets Manager
         uses: aws-actions/aws-secretsmanager-get-secrets@3a411b6ec5cace3d626412dd917e7bfeac242cfa #v3
         with:
@@ -71,13 +77,20 @@ jobs:
             HB_AWS_REGION, HB_AWS_REGION
             HB_AWS_ACCESS_KEY, ${{ secrets.AWS_ACCESS_KEY_ID }}
             HB_AWS_SECRET_KEY, ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-            HB_IMAGE_USERNAME, HB_IMAGE_USERNAME
-            HB_IMAGE_PASSWORD, HB_IMAGE_PASSWORD
-            HB_IMAGE_SSH_PUBLIC_KEY, HB_IMAGE_SSH_PUBLIC_KEY
-            HB_RHSM_ORG, HB_RHSM_ORG
-            HB_RHSM_ACTIVATION_KEY, HB_RHSM_ACTIVATION_KEY
-            HB_SLES_REGISTRATION_CODE, HB_SLES_REGISTRATION_CODE
+            HB_OS_USER, HB_OS_USER
+            HB_OS_PASSWORD, HB_OS_PASSWORD
+            HB_SSH_PUBLIC_KEY, HB_SSH_PUBLIC_KEY
+            HB_REDHAT_ORG, HB_REDHAT_ORG
+            HB_REDHAT_ACTIVATION_KEY, HB_REDHAT_ACTIVATION_KEY
+            HB_SLES_ACTIVATION_KEY, HB_SLES_ACTIVATION_KEY
             HB_SLES_EMAIL, HB_SLES_EMAIL
+
+      - name: Get supported OS bases from Secrets Manager
+        if: inputs.generate_all_supported_images
+        uses: aws-actions/aws-secretsmanager-get-secrets@3a411b6ec5cace3d626412dd917e7bfeac242cfa #v3
+        with:
+          secret-ids: |
+            HB_AWS_SUPPORTED_OS_BASES, HB_AWS_SUPPORTED_OS_BASES
 
       - name: Masking Secrets
         uses: ./.github/actions/mask-secrets
@@ -86,12 +99,12 @@ jobs:
             HB_AWS_REGION
             HB_AWS_ACCESS_KEY
             HB_AWS_SECRET_KEY
-            HB_IMAGE_USERNAME
-            HB_IMAGE_PASSWORD
-            HB_IMAGE_SSH_PUBLIC_KEY
-            HB_RHSM_ORG
-            HB_RHSM_ACTIVATION_KEY
-            HB_SLES_REGISTRATION_CODE
+            HB_OS_USER
+            HB_OS_PASSWORD
+            HB_SSH_PUBLIC_KEY
+            HB_REDHAT_ORG
+            HB_REDHAT_ACTIVATION_KEY
+            HB_SLES_ACTIVATION_KEY
             HB_SLES_EMAIL
 
       - name: Create config.yaml
@@ -107,19 +120,30 @@ jobs:
       - name: Update image
         env:
           PROVIDER: ${{ inputs.provider }}
-          TAG: ${{ inputs.tag }}
-          BASE_IMAGE: ${{ inputs.base_image }}
-          OS_NAME: ${{ inputs.os }}
+          BASE_IMAGES: ${{ inputs.base_images }}
+          GENERATE_ALL: ${{ inputs.generate_all_supported_images }}
+          PARALLEL: ${{ inputs.parallel }}
+          SUPPORTED_OS_BASES: ${{ env.HB_AWS_SUPPORTED_OS_BASES }}
           NAME_PREFIX: ${{ inputs.name_prefix }}
-          SSH_USER: ${{ inputs.ssh_user }}
-          IMAGE_USERNAME: ${{ fromJSON(env.HB_IMAGE_USERNAME).value }}
-          IMAGE_PASSWORD: ${{ fromJSON(env.HB_IMAGE_PASSWORD).value }}
-          IMAGE_SSH_PUBLIC_KEY: ${{ fromJSON(env.HB_IMAGE_SSH_PUBLIC_KEY).value }}
-          IMAGE_RHSM_ORG: ${{ fromJSON(env.HB_RHSM_ORG).value }}
-          IMAGE_RHSM_ACTIVATION_KEY: ${{ fromJSON(env.HB_RHSM_ACTIVATION_KEY).value }}
-          IMAGE_SLES_REGISTRATION_CODE: ${{ fromJSON(env.HB_SLES_REGISTRATION_CODE).value }}
+          NAME_SUFFIX: ${{ inputs.name_suffix }}
+          DESCRIPTION: ${{ inputs.description }}
+          IMAGE_USERNAME: ${{ fromJSON(env.HB_OS_USER).value }}
+          IMAGE_PASSWORD: ${{ fromJSON(env.HB_OS_PASSWORD).value }}
+          IMAGE_SSH_PUBLIC_KEY: ${{ fromJSON(env.HB_SSH_PUBLIC_KEY).value }}
+          IMAGE_RHSM_ORG: ${{ fromJSON(env.HB_REDHAT_ORG).value }}
+          IMAGE_RHSM_ACTIVATION_KEY: ${{ fromJSON(env.HB_REDHAT_ACTIVATION_KEY).value }}
+          IMAGE_SLES_REGISTRATION_CODE: ${{ fromJSON(env.HB_SLES_ACTIVATION_KEY).value }}
           IMAGE_SLES_EMAIL: ${{ fromJSON(env.HB_SLES_EMAIL).value }}
         run: |
+          set -o pipefail
+          if [[ "$GENERATE_ALL" == "true" ]]; then
+            BASE_IMAGES=$(jq -r .value <<< "$SUPPORTED_OS_BASES")
+            if [[ -z "$BASE_IMAGES" || "$BASE_IMAGES" == "null" ]]; then
+              echo "HB_AWS_SUPPORTED_OS_BASES is empty" >&2
+              exit 1
+            fi
+          fi
           go run ./validation/recurring/imageupdater \
-            --provider "$PROVIDER" --tag "$TAG" \
-            --base-image "$BASE_IMAGE" --os "$OS_NAME" --name-prefix "$NAME_PREFIX" --ssh-user "$SSH_USER"
+            --provider "$PROVIDER" \
+            --base-images "$BASE_IMAGES" --name-prefix "$NAME_PREFIX" --name-suffix "$NAME_SUFFIX" --description "$DESCRIPTION" --parallel "$PARALLEL" 2>&1 |
+            sed -u -E 's/\bami-[0-9a-f]+\b/***/g; s/\b([0-9]{1,3}\.){3}[0-9]{1,3}\b/***/g; s/\b([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\b/***/g; s/[0-9a-fA-F:]*[0-9a-fA-F]::[0-9a-fA-F:]*/***/g'
