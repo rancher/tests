@@ -3,6 +3,8 @@
 These scripts prepare a Linux VM for use as template rancher or downstream cluster nodes:
 
 - `sles/sles.sh`
+- `sles/setup-sles16-immutable/*.sh` (immutable SLES 16, run in order with a reboot between each)
+- `sle-micro/setup-sle-micro6-immutable/*.sh` (SLE Micro 6, same as the immutable SLES 16 scripts)
 - `rhel/rhel9.sh`
 - `oracle/oracle.sh`
 - `ubuntu/ubuntu.sh`

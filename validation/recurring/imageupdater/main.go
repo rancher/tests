@@ -26,18 +26,19 @@ var scriptEnv = []struct {
 	required bool
 }{
 	{"IMAGE_USERNAME", true},
-	{"IMAGE_PASSWORD", true},
+	{"IMAGE_PASSWORD", false},
 	{"IMAGE_SSH_PUBLIC_KEY", true},
 	{"IMAGE_RHSM_ORG", false},
 	{"IMAGE_RHSM_ACTIVATION_KEY", false},
 	{"IMAGE_SLES_REGISTRATION_CODE", false},
 	{"IMAGE_SLES_EMAIL", false},
+	{"IMAGE_SLE_MICRO_REGISTRATION_CODE", false},
 }
 
 type options struct {
 	providerName, configPath, baseImages, scriptsDir string
 	namePrefix, nameSuffix, description              string
-	verbose                                          bool
+	verbose, cleanup                                 bool
 	parallel                                         int
 }
 
@@ -60,11 +61,12 @@ func main() {
 	var o options
 	flag.StringVar(&o.providerName, "provider", "aws", "cloud provider (aws)")
 	flag.StringVar(&o.configPath, "config", os.Getenv("CATTLE_TEST_CONFIG"), "cattle config file holding the provider credentials, e.g. awsCredentials (defaults to $CATTLE_TEST_CONFIG)")
-	flag.StringVar(&o.baseImages, "base-images", "", `required: YAML or JSON list of the images to update, e.g. [{"id":"ami-0123","ssh_user":"ubuntu"}]`)
+	flag.StringVar(&o.baseImages, "base-images", "", `required: YAML or JSON list of the images to update, e.g. [{"id":"ami-0123","ssh_user":"ubuntu"}]; set "immutable": true for immutable OSes`)
 	flag.StringVar(&o.scriptsDir, "scripts-dir", "actions/os", "directory containing the OS setup scripts and detect-os.sh")
 	flag.StringVar(&o.namePrefix, "name-prefix", "[Hostbusters]", "prefix of new image names: '<prefix> <OS> <version> [<suffix>] - <3 random characters>'")
 	flag.StringVar(&o.nameSuffix, "name-suffix", "", "default suffix added to new image names before the random characters, for images without their own suffix: '<prefix> <OS> <version> <suffix> - <3 random characters>'")
 	flag.StringVar(&o.description, "description", "", "default description of new images, for images without their own description")
+	flag.BoolVar(&o.cleanup, "cleanup", true, "terminate the build VM when a build fails; with --cleanup=false it is left running to be inspected and deleted manually")
 	flag.BoolVar(&o.verbose, "verbose", false, "stream packer's output live (by default it is only printed, in full, if a build fails)")
 	flag.IntVar(&o.parallel, "parallel", 1, "number of images to build at the same time, 1 to 5 (limited by your AWS vCPU quota and snapshot copy limits)")
 	flag.Parse()
@@ -119,6 +121,16 @@ func newUpdater(o options) (*updater, error) {
 		return nil, fmt.Errorf("--scripts-dir: %w", err)
 	}
 
+	keyName, keyFile := os.Getenv("IMAGE_SSH_KEY_NAME"), os.Getenv("IMAGE_SSH_PRIVATE_KEY_FILE")
+	if (keyName == "") != (keyFile == "") {
+		return nil, fmt.Errorf("IMAGE_SSH_KEY_NAME and IMAGE_SSH_PRIVATE_KEY_FILE must be set together")
+	}
+	if keyFile != "" {
+		if _, err := os.Stat(keyFile); err != nil {
+			return nil, fmt.Errorf("IMAGE_SSH_PRIVATE_KEY_FILE: %w", err)
+		}
+	}
+
 	var missing []string
 	for _, v := range scriptEnv {
 		value := os.Getenv(v.name)
@@ -146,18 +158,24 @@ func newUpdater(o options) (*updater, error) {
 		return nil, err
 	}
 
-	const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
-	random := make([]byte, 3)
-	for i := range random {
-		random[i] = alphabet[rand.IntN(len(alphabet))]
-	}
-	u.random = string(random)
+	u.random = randomString(3)
 
 	return u, nil
 }
 
+// randomString returns n random lowercase letters and digits.
+func randomString(n int) string {
+	const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
+	random := make([]byte, n)
+	for i := range random {
+		random[i] = alphabet[rand.IntN(len(alphabet))]
+	}
+
+	return string(random)
+}
+
 // discovery returns the images in --base-images, which need an ID and an SSH user, with the suffix and
-// description defaults applied, and the label each one has in the summary if it fails.
+// description defaults applied (an immutable image becomes two, one per SELinux distro, rke2 and k3s), and the label each one has in the summary if it fails.
 func (u *updater) discovery() (targets []images.Image, labels []string, err error) {
 	if err := yaml.Unmarshal([]byte(u.baseImages), &targets); err != nil {
 		return nil, nil, fmt.Errorf(`--base-images must be a YAML or JSON list like [{"id":"ami-0123","ssh_user":"ubuntu"}]: %w`, err)
@@ -190,7 +208,26 @@ func (u *updater) discovery() (targets []images.Image, labels []string, err erro
 			targets[i].Description = strings.TrimSpace(u.description)
 		}
 	}
-	return targets, labels, nil
+
+	var expandedTargets []images.Image
+	var expandedLabels []string
+	for i, t := range targets {
+		if !t.Immutable {
+			expandedTargets = append(expandedTargets, t)
+			expandedLabels = append(expandedLabels, labels[i])
+			continue
+		}
+
+		for _, distro := range []string{"rke2", "k3s"} {
+			variant := t
+			variant.SELinux = distro
+			variant.Suffix = strings.TrimSpace(t.Suffix + " immutable " + distro)
+			expandedTargets = append(expandedTargets, variant)
+			expandedLabels = append(expandedLabels, labels[i]+" immutable "+distro)
+		}
+	}
+
+	return expandedTargets, expandedLabels, nil
 }
 
 // updateAllImages builds up to --parallel images at a time. The results keep the order of the targets.
@@ -221,15 +258,35 @@ func (u *updater) updateAllImages(ctx context.Context, targets []images.Image, l
 
 // updateImage builds one image and returns its row for the GitHub step summary and its OS name, e.g. "RHEL 9.8 arm64".
 func (u *updater) updateImage(ctx context.Context, base images.Image) (row, osName string, err error) {
+	steps := 0
+	if base.Immutable {
+		if steps = immutableSteps(u.scriptsDir); steps == 0 {
+			return "", "", fmt.Errorf("image %s is immutable but %s has no immutable setup scripts (<os>/*-immutable/*.sh)", base.ID, u.scriptsDir)
+		}
+	}
+
+	scriptEnv := append([]string{}, u.env...)
+	if base.SELinux != "" {
+		scriptEnv = append(scriptEnv, "IMAGE_SELINUX="+base.SELinux)
+	}
+
 	job := images.Job{
-		BaseImageID: base.ID,
-		Name:        fmt.Sprintf("%s building %s %d", u.namePrefix, base.ID, time.Now().Unix()),
-		ScriptsDir:  u.scriptsDir,
-		ScriptEnv:   u.env,
-		SSHUser:     base.SSHUser,
+		BaseImageID:  base.ID,
+		Name:         strings.Join(strings.Fields(fmt.Sprintf("%s building %s %s %d-%s", u.namePrefix, base.ID, strings.TrimSpace(map[bool]string{true: "immutable "}[base.Immutable]+base.SELinux), time.Now().Unix(), randomString(4))), " "),
+		ScriptsDir:   u.scriptsDir,
+		ScriptEnv:    scriptEnv,
+		SSHUser:      base.SSHUser,
+		RunID:        os.Getenv("IMAGE_RUN_ID"),
+		SudoPassword: os.Getenv("IMAGE_PASSWORD"),
+
+		SSHKeyName:        os.Getenv("IMAGE_SSH_KEY_NAME"),
+		SSHPrivateKeyFile: os.Getenv("IMAGE_SSH_PRIVATE_KEY_FILE"),
+
+		InstanceType:   base.InstanceType,
+		ImmutableSteps: steps,
 	}
 	logrus.Infof("updating %s (%q)", base.ID, base.Name)
-	artifact, osRelease, err := packer.Build(ctx, u.provider, u.credential, job, u.verbose)
+	artifact, osRelease, err := packer.Build(ctx, u.provider, u.credential, job, u.verbose, u.cleanup)
 	if err != nil {
 		return "", "", err
 	}
@@ -248,6 +305,20 @@ func (u *updater) updateImage(ctx context.Context, base images.Image) (row, osNa
 	row = fmt.Sprintf("| %s | %s | %s | %s |\n", id, name, osRelease, base.ID)
 
 	return row, strings.TrimSpace(osRelease + " " + base.Suffix), nil
+}
+
+// immutableSteps returns the largest number of scripts in any OS's immutable setup directory, which is how many
+// steps (with a reboot between each) the build runs. detect-os.sh skips the steps the detected OS doesn't have
+// and fails if it has no immutable scripts at all.
+func immutableSteps(scriptsDir string) int {
+	dirs, _ := filepath.Glob(filepath.Join(scriptsDir, "*", "*-immutable"))
+	most := 0
+	for _, dir := range dirs {
+		scripts, _ := filepath.Glob(filepath.Join(dir, "*.sh"))
+		most = max(most, len(scripts))
+	}
+
+	return most
 }
 
 // report prints a quick list of what succeeded and failed, and adds it to the GitHub run's summary page along with
