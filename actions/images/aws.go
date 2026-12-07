@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/aws/aws-sdk-go/aws"
@@ -43,6 +44,9 @@ func AWSImagePackerConfig(credential cloudcredentials.CloudCredential, job Job) 
 	if aws.StringValue(out.Images[0].Architecture) == ec2.ArchitectureValuesArm64 {
 		instanceType = imageBuildInstanceTypeArm64
 	}
+	if job.InstanceType != "" {
+		instanceType = job.InstanceType
+	}
 
 	hcl := func(v any) string {
 		b, _ := json.Marshal(v)
@@ -52,13 +56,18 @@ func AWSImagePackerConfig(credential cloudcredentials.CloudCredential, job Job) 
 	return PackerConfig{
 		Template: imagePackerTemplate,
 		Vars: map[string]string{
-			"region":        credential.AmazonEC2CredentialConfig.DefaultRegion,
-			"source_ami":    job.BaseImageID,
-			"ami_name":      job.Name,
-			"instance_type": instanceType,
-			"ssh_username":  job.SSHUser,
-			"scripts_dir":   job.ScriptsDir,
-			"script_env":    hcl(job.ScriptEnv),
+			"region":               credential.AmazonEC2CredentialConfig.DefaultRegion,
+			"source_ami":           job.BaseImageID,
+			"ami_name":             job.Name,
+			"instance_type":        instanceType,
+			"ssh_username":         job.SSHUser,
+			"ssh_keypair_name":     job.SSHKeyName,
+			"ssh_private_key_file": job.SSHPrivateKeyFile,
+			"run_id":               job.RunID,
+			"sudo_password":        job.SudoPassword,
+			"scripts_dir":          job.ScriptsDir,
+			"script_env":           hcl(job.ScriptEnv),
+			"immutable_steps":      strconv.Itoa(job.ImmutableSteps),
 		},
 		Env: map[string]string{
 			"AWS_ACCESS_KEY_ID":     credential.AmazonEC2CredentialConfig.AccessKey,

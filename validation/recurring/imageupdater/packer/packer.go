@@ -16,6 +16,7 @@ import (
 	"github.com/rancher/shepherd/extensions/cloudcredentials"
 	"github.com/rancher/tests/actions/images"
 	"github.com/rancher/tests/actions/provisioning"
+	"github.com/sirupsen/logrus"
 )
 
 var (
@@ -49,7 +50,8 @@ func (w *prefixWriter) Write(p []byte) (int, error) {
 // for the new image and the OS release reported by the build VM after the update (e.g. "Ubuntu 26.04").
 // All variables travel through PKR_VAR_* environment variables so secrets never reach the
 // command line or the template on disk. Unless verbose, packer's output is only printed if the build fails.
-func Build(ctx context.Context, p provisioning.Provider, credential cloudcredentials.CloudCredential, job images.Job, verbose bool) (artifact, osRelease string, err error) {
+// With cleanup false, a failed build's VM is left running instead of being terminated.
+func Build(ctx context.Context, p provisioning.Provider, credential cloudcredentials.CloudCredential, job images.Job, verbose, cleanup bool) (artifact, osRelease string, err error) {
 	if _, err := exec.LookPath("packer"); err != nil {
 		return "", "", fmt.Errorf("packer not found in PATH: %w", err)
 	}
@@ -106,7 +108,15 @@ func Build(ctx context.Context, p provisioning.Provider, credential cloudcredent
 		return "", "", initErr
 	}
 
-	if err := run("build", "-color=false", "."); err != nil {
+	onError := "-on-error=cleanup"
+	if !cleanup {
+		onError = "-on-error=abort"
+	}
+
+	if err := run("build", "-color=false", onError, "."); err != nil {
+		if !cleanup {
+			logrus.Warnf("cleanup is disabled, the build instance for %s was left running (Name tag %q) and must be deleted manually", job.BaseImageID, job.Name)
+		}
 		return "", "", err
 	}
 
