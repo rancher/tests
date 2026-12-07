@@ -25,6 +25,7 @@ rancher-upgrade-arm64-cluster-provisioning.yml
 rancher-upgrade-cluster-provisioning.yml
 rancher-upgrade-dualstack-cluster-provisioning.yml
 rancher-upgrade-ipv6-cluster-provisioning.yml
+rancher-upgrade-minor.yml
 rancher-upgrade-proxy-cluster-provisioning.yml
 registries-cluster-provisioning.yml
 upgrade-local-cluster.yml
