@@ -299,9 +299,9 @@ jobs:
               registryUsername: "${{ env.DOCKERHUB_USERNAME }}"
               repo: "<HB_PRIME_RANCHER_REPO>"
               rke2Version: "${{ fromJSON(env[format('HB_RKE2_VERSION_2_{0}', matrix.version)]).value }}"
-              upgradedRancherChartRepository: "${{ matrix.version >= '16' && '<HB_COMMUNITY_HELM_CHART_URL>' || '<HB_PRIME_HELM_CHART_URL>' }}"
+              upgradedRancherChartRepository: "${{ matrix.version >= '16' && !matrix.prime && '<HB_COMMUNITY_HELM_CHART_URL>' || '<HB_PRIME_HELM_CHART_URL>' }}"
               upgradedRancherChartVersion: "${{ env.UPGRADED_RANCHER_CHART_VERSION }}"
-              upgradedRancherImage: "${{ matrix.version >= '16' && '<HB_RANCHER_SERVER_IMAGE>' || '<HB_PRIME_RANCHER_IMAGE>' }}"
+              upgradedRancherImage: "${{ matrix.version >= '16' && !matrix.prime && '<HB_RANCHER_SERVER_IMAGE>' || matrix.version == '16' && matrix.prime && '<HB_PRIME_HEAD_RANCHER_SERVER_IMAGE>' || '<HB_PRIME_RANCHER_IMAGE>' }}"
               upgradedRancherRepo: "${{ matrix.prime && '<HB_PRIME_RANCHER_REPO>' || '<HB_RANCHER_REPO>' }}"
               upgradedRancherTagVersion: "${{ env.UPGRADED_RANCHER_VERSION }}"
 
