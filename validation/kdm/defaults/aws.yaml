@@ -27,11 +27,8 @@ clusterConfig:
   cni: "calico"
   provider: "aws"
   nodeProvider: "ec2"
-  hardened: false
-  compliance: false
-  psact: ""
 
-#Required for all tests except template
+#Required for all tests
 awsCredentials:
   secretKey: "<required>"
   accessKey: "<required>"
@@ -43,10 +40,7 @@ awsMachineConfigs:
   awsMachineConfig:
   - roles: ["etcd","controlplane","worker"]
     ami: "<required>"
-    instanceType: "<required>"
-    volumeType: "<required>"
-    rootSize: "<required>"
+    instanceType: "t3.xlarge"
     sshUser: "<required>"
     vpcId: "<required>"
-    zone: "a"
     retries: "5"
