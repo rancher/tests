@@ -39632,5 +39632,173 @@
     "workflow": "rancher-upgrade-ipv6-cluster-provisioning",
     "job": "v2-17",
     "timestamp": "2026-12-09T06:03:23Z"
+  },
+  {
+    "date": "",
+    "status": "failure",
+    "workflow": "capi-pnp-cluster-provisioning",
+    "job": "v2-16",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "success",
+    "workflow": "capi-pnp-cluster-provisioning",
+    "job": "v2-17",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "success",
+    "workflow": "cluster-provisioning",
+    "job": "v2-15",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "failure",
+    "workflow": "cluster-provisioning",
+    "job": "v2-16",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "success",
+    "workflow": "day2-ops-capi-pnp",
+    "job": "v2-16",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "success",
+    "workflow": "day2-ops-capi-pnp",
+    "job": "v2-17",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "failure",
+    "workflow": "day2-ops-rancher",
+    "job": "v2-15",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "failure",
+    "workflow": "day2-ops-rancher",
+    "job": "v2-16",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "failure",
+    "workflow": "day2-ops-rancher",
+    "job": "v2-17",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "success",
+    "workflow": "dualstack-cluster-provisioning",
+    "job": "v2-15",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "failure",
+    "workflow": "dualstack-cluster-provisioning",
+    "job": "v2-16",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "success",
+    "workflow": "dualstack-cluster-provisioning",
+    "job": "v2-17",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "success",
+    "workflow": "dualstack-rancher-ipv6-cluster-provisioning",
+    "job": "v2-17",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "success",
+    "workflow": "ipv6-cluster-provisioning",
+    "job": "v2-15",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "success",
+    "workflow": "prime-only-features",
+    "job": "v2-15",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "success",
+    "workflow": "rancher-upgrade-cluster-provisioning",
+    "job": "v2-15",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "success",
+    "workflow": "rancher-upgrade-cluster-provisioning",
+    "job": "v2-16",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "failure",
+    "workflow": "rancher-upgrade-cluster-provisioning",
+    "job": "v2-17",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "failure",
+    "workflow": "rancher-upgrade-dualstack-cluster-provisioning",
+    "job": "v2-15",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "success",
+    "workflow": "rancher-upgrade-dualstack-cluster-provisioning",
+    "job": "v2-16",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "failure",
+    "workflow": "rancher-upgrade-dualstack-cluster-provisioning",
+    "job": "v2-17",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "success",
+    "workflow": "rancher-upgrade-ipv6-cluster-provisioning",
+    "job": "v2-15",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "failure",
+    "workflow": "rancher-upgrade-ipv6-cluster-provisioning",
+    "job": "v2-16",
+    "timestamp": "2026-12-09T12:03:09Z"
+  },
+  {
+    "date": "",
+    "status": "success",
+    "workflow": "rancher-upgrade-ipv6-cluster-provisioning",
+    "job": "v2-17",
+    "timestamp": "2026-12-09T12:03:09Z"
   }
 ]
