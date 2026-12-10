@@ -3690,8 +3690,8 @@ github.com/rancher/shepherd v0.0.0-20261210171947-e2c104457fce h1:OU+0hR89XzQkZZ
 github.com/rancher/shepherd v0.0.0-20261210171947-e2c104457fce/go.mod h1:S54q8JUoCw/2/dTg4kApfcXGKVM7zkILouNRjoUYLuA=
 github.com/rancher/system-upgrade-controller/pkg/apis v0.0.0-20260923180507-96eced818739 h1:iR2J3X7UWSWqeiItNZdttbUOAEAhU6WL2lgQkDqHGZE=
 github.com/rancher/system-upgrade-controller/pkg/apis v0.0.0-20260923180507-96eced818739/go.mod h1:MJXoUVCFtHZ2PY6FEMyGfbKDJM+GApsPwyGmGODu1bU=
-github.com/rancher/tfp-automation v0.0.0-20261210175915-eea791014960 h1:KCqMMG+MzC+KGHeKL1r1vreZrk9QkTUUXzJ2rTyaIzU=
-github.com/rancher/tfp-automation v0.0.0-20261210175915-eea791014960/go.mod h1:4cxPEsJA4Z9xGpC7KZX15Cg1SB0akswC4ARvs66yiSs=
+github.com/rancher/tfp-automation v0.0.0-20261210205947-f72e9c26d4b0 h1:TvqtbayHZ/pfh+ZV/sTcesAgeOBE1/M6FxMrC8gfggA=
+github.com/rancher/tfp-automation v0.0.0-20261210205947-f72e9c26d4b0/go.mod h1:wZBF16eAb8iFkWxsznDqdneqEnt/o+Dnm1kXssIIvVc=
 github.com/rancher/wrangler v0.6.2-0.20200515155908-1923f3f8ec3f/go.mod h1:NmtmlLkchboIksYJuBemwcP4RBfv8FpeyhVoWXB9Wdc=
 github.com/rancher/wrangler v0.6.2-0.20200622171942-7224e49a2407/go.mod h1:NmtmlLkchboIksYJuBemwcP4RBfv8FpeyhVoWXB9Wdc=
 github.com/rancher/wrangler v1.1.2 h1:oXbXo9k7y/H4drUpb4RM1c++vT9O3rpoNEfyusGykiU=

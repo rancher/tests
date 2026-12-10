@@ -15,7 +15,7 @@ replace (
 	github.com/rancher/rancher/pkg/client => github.com/rancher/rancher/pkg/client v0.0.0-20261113080752-fd05373f461d
 	github.com/rancher/tests/actions => ./actions
 	github.com/rancher/tests/interoperability => ./interoperability
-	github.com/rancher/tfp-automation => github.com/rancher/tfp-automation v0.0.0-20261210175915-eea791014960
+	github.com/rancher/tfp-automation => github.com/rancher/tfp-automation v0.0.0-20261210205947-f72e9c26d4b0
 
 	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc => go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.53.0
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp => go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.53.0
@@ -83,9 +83,9 @@ require (
 	github.com/rancher/rancher v0.0.0-20261117073439-11eb6e0de4e0
 	github.com/rancher/rancher/pkg/apis v0.0.0
 	github.com/rancher/shepherd v0.0.0-20261210171947-e2c104457fce
-	github.com/rancher/tests/actions v0.0.0-20261117173958-2a3b189065e4
+	github.com/rancher/tests/actions v0.0.0-20261210205239-aaa515820f51
 	github.com/rancher/tests/interoperability v0.0.0
-	github.com/rancher/tfp-automation v0.0.0-20261210175915-eea791014960
+	github.com/rancher/tfp-automation v0.0.0-20261210205947-f72e9c26d4b0
 	github.com/rancher/wrangler/v3 v3.8.0
 	github.com/sirupsen/logrus v1.10.2
 	github.com/stretchr/testify v1.12.1
