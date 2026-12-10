@@ -51,7 +51,7 @@ func registriesSetup(t *testing.T) registriesTest {
 
 	r.terraformOptions = terraformOptions
 
-	client, err := ranchersetup.PostRancherSetup(t, r.terraformOptions, r.rancherConfig, r.session, r.terraformConfig.Standalone.RancherHostname, keyPath, false)
+	client, err := ranchersetup.PostRancherSetup(t, r.terraformOptions, r.rancherConfig, r.standaloneConfig, r.session, r.terraformConfig.Standalone.RancherHostname, keyPath, false)
 	require.NoError(t, err)
 
 	r.client = client

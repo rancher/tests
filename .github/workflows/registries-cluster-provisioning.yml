@@ -289,7 +289,6 @@ jobs:
               rancherHostname: "${{ env.HOSTNAME_PREFIX }}.<HB_AWS_ROUTE_53_ZONE>"
               rke2Version: "${{ fromJSON(env[format('HB_RKE2_VERSION_2_{0}', matrix.version)]).value }}"
               k3sVersion: "${{ fromJSON(env[format('HB_K3S_VERSION_2_{0}', matrix.version)]).value }}${{ fromJSON(env.HB_K3S_VERSION_SUFFIX).value }}"
-              useAuthGlobalRegistry: ${{ matrix.version == '16' || matrix.version == '15' }}
             standaloneRegistry:
               createAuthGlobalRegistry: ${{ matrix.version == '16' || matrix.version == '15' }}
               registryName: "${{ env.HOSTNAME_PREFIX }}"

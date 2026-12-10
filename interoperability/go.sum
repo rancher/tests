@@ -3686,12 +3686,12 @@ github.com/rancher/rancher v0.0.0-20261117073439-11eb6e0de4e0 h1:b4SPeNVF4I3q05x
 github.com/rancher/rancher v0.0.0-20261117073439-11eb6e0de4e0/go.mod h1:+PZqXy+0lNYxp/Pa7XQiAn5/OMHsHdjTaOQaYJ3RFHw=
 github.com/rancher/rancher/pkg/apis v0.0.0-20261113080752-fd05373f461d h1:iQnHCz+hUSFnIlIRWV79BeQ2Gk7TuxbWvvAp+AzKloY=
 github.com/rancher/rancher/pkg/apis v0.0.0-20261113080752-fd05373f461d/go.mod h1:94nYcySOOWEvxw1GYEDZdoyBdEeu0mTr3df8f69TgiU=
-github.com/rancher/shepherd v0.0.0-20261117195334-c630ad81f359 h1:C8+pg8WB0AdR/0rfLBuLD8XvLT6xeY5lDhVysnB1YHs=
-github.com/rancher/shepherd v0.0.0-20261117195334-c630ad81f359/go.mod h1:hAZ7quS/ZZSab/bIj3YBomcyCVKlXF3vtWUvTTgehRQ=
+github.com/rancher/shepherd v0.0.0-20261210171947-e2c104457fce h1:OU+0hR89XzQkZZOpNrqnaYRM0DeqLH/TMiHjENbpzjA=
+github.com/rancher/shepherd v0.0.0-20261210171947-e2c104457fce/go.mod h1:S54q8JUoCw/2/dTg4kApfcXGKVM7zkILouNRjoUYLuA=
 github.com/rancher/system-upgrade-controller/pkg/apis v0.0.0-20260923180507-96eced818739 h1:iR2J3X7UWSWqeiItNZdttbUOAEAhU6WL2lgQkDqHGZE=
 github.com/rancher/system-upgrade-controller/pkg/apis v0.0.0-20260923180507-96eced818739/go.mod h1:MJXoUVCFtHZ2PY6FEMyGfbKDJM+GApsPwyGmGODu1bU=
-github.com/rancher/tfp-automation v0.0.0-20261120204104-c1973c9188bc h1:nryQRuSwC6PJ3XorExzvMFrk3rpqlHURcr/ZTYLmMIY=
-github.com/rancher/tfp-automation v0.0.0-20261120204104-c1973c9188bc/go.mod h1:YJoRVmIFt1oZypX32VTG/IakvypfTs5FNSxaSUd8N1A=
+github.com/rancher/tfp-automation v0.0.0-20261210175915-eea791014960 h1:KCqMMG+MzC+KGHeKL1r1vreZrk9QkTUUXzJ2rTyaIzU=
+github.com/rancher/tfp-automation v0.0.0-20261210175915-eea791014960/go.mod h1:4cxPEsJA4Z9xGpC7KZX15Cg1SB0akswC4ARvs66yiSs=
 github.com/rancher/wrangler v0.6.2-0.20200515155908-1923f3f8ec3f/go.mod h1:NmtmlLkchboIksYJuBemwcP4RBfv8FpeyhVoWXB9Wdc=
 github.com/rancher/wrangler v0.6.2-0.20200622171942-7224e49a2407/go.mod h1:NmtmlLkchboIksYJuBemwcP4RBfv8FpeyhVoWXB9Wdc=
 github.com/rancher/wrangler v1.1.2 h1:oXbXo9k7y/H4drUpb4RM1c++vT9O3rpoNEfyusGykiU=
@@ -5496,8 +5496,9 @@ k8s.io/kube-openapi v0.0.0-20251125145642-4e65d59e963e h1:iW9ChlU0cU16w8MpVYjXk1
 k8s.io/kube-openapi v0.0.0-20251125145642-4e65d59e963e/go.mod h1:kdmbQkyfwUagLfXIad1y2TdrjPFWp2Q89B3qkRwf/pQ=
 k8s.io/kubectl v0.37.2 h1:AGGIhrGSsXtrL6BZWf7Hp2K9yB+2qdx7wovsOP1MiCg=
 k8s.io/kubectl v0.37.2/go.mod h1:0nyX9up426PgGMcGkWjF1DeipLkd41eKZHoLDgop20k=
-k8s.io/streaming v0.37.2 h1:xmzp9nbqIbjvsRcqrBYa+K5XPQ6Jy/Dm3zZ8mN916AI=
 k8s.io/streaming v0.37.2/go.mod h1:APlJR26ZWRcVy5bIEj0QRrKUXROtBHPcxl2NT7EAzPU=
+k8s.io/streaming v0.37.3 h1:keJ5eovA+b5g2wLO49PlaaOb9vy4DKK5U+BMYhEBNso=
+k8s.io/streaming v0.37.3/go.mod h1:APlJR26ZWRcVy5bIEj0QRrKUXROtBHPcxl2NT7EAzPU=
 k8s.io/utils v0.0.0-20200324210504-a9aa75ae1b89/go.mod h1:sZAwmy6armz5eXlNoLmJcl4F1QuKu7sr+mFQ0byX7Ew=
 k8s.io/utils v0.0.0-20240711033017-18e509b52bc8/go.mod h1:OLgZIPagt7ERELqWJFomSt595RzquPNLL48iOWgYOg0=
 k8s.io/utils v0.0.0-20260108192941-914a6e750570/go.mod h1:xDxuJ0whA3d0I4mf/C4ppKHxXynQ+fxnkmQH0vTHnuk=

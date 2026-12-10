@@ -19,6 +19,7 @@ import (
 	"github.com/rancher/shepherd/extensions/defaults/stevetypes"
 	extdeploymentsapi "github.com/rancher/shepherd/extensions/kubeapi/workloads/deployments"
 	"github.com/rancher/shepherd/extensions/workloads"
+	"github.com/rancher/shepherd/pkg/environmentflag"
 	namegen "github.com/rancher/shepherd/pkg/namegenerator"
 	"github.com/rancher/shepherd/pkg/wrangler"
 	actionClusters "github.com/rancher/tests/actions/clusters"
@@ -39,6 +40,7 @@ const (
 	CapiControllerManager = "capi-controller-manager"
 	revisionAnnotation    = "deployment.kubernetes.io/revision"
 	v3IDRegex             = "^c-[a-z0-9]{5}$"
+	localCluster          = "local"
 )
 
 // VerifyDeployment waits for a deployment to be ready in the downstream cluster
@@ -77,6 +79,15 @@ func VerifyDeployment(client *rancher.Client, clusterID, namespace, name string)
 
 // VerifyExistingClustersDeployments verifies that all required deployments are available on all existing clusters.
 func VerifyExistingClustersDeployments(client *rancher.Client) error {
+	if client.Flags.GetValue(environmentflag.NoMCM) {
+		logrus.Infof("Verifying deployments on cluster (%s)", localCluster)
+		if err := verifyDeploymentsByClusterID(client, localCluster, localCluster); err != nil {
+			return fmt.Errorf("cluster (%s) deployments are not ready: %w", localCluster, err)
+		}
+
+		return nil
+	}
+
 	clusterList, err := client.Steve.SteveType(stevetypes.Provisioning).ListAll(nil)
 	if err != nil {
 		return err
@@ -534,28 +545,42 @@ func VerifyDeploymentOrchestration(client *rancher.Client, clusterID, namespace,
 // VerifyClusterDeployments verifies that all required deployments are present and available in the cluster
 func VerifyClusterDeployments(client *rancher.Client, cluster *v1.SteveAPIObject) error {
 	clusterID := cluster.Name
-	isV3ID, err := regexp.MatchString(v3IDRegex, cluster.Name)
-	if err != nil {
-		return err
-	}
-
-	if !isV3ID {
-		clusterID, err = clusters.GetClusterIDByName(client, cluster.Name)
+	if cluster.Name != localCluster {
+		isV3ID, err := regexp.MatchString(v3IDRegex, cluster.Name)
 		if err != nil {
 			return err
 		}
+
+		if !isV3ID {
+			clusterID, err = clusters.GetClusterIDByName(client, cluster.Name)
+			if err != nil {
+				return err
+			}
+		}
 	}
 
+	return verifyDeploymentsByClusterID(client, cluster.Name, clusterID, cluster.Annotations["provisioning.cattle.io/management-cluster-display-name"])
+}
+
+// verifyDeploymentsByClusterID verifies that all required deployments are present and available in the cluster.
+func verifyDeploymentsByClusterID(client *rancher.Client, clusterName, clusterID string, displayName ...string) error {
+	var err error
 	var downstreamClient *v1.Client
 	requiredDeployments := []string{ClusterAgent, Webhook, Fleet, SUC}
 
-	if strings.Contains(cluster.Annotations["provisioning.cattle.io/management-cluster-display-name"], "hostcluster") {
+	if len(displayName) > 0 && strings.Contains(displayName[0], "hostcluster") {
 		requiredDeployments = []string{ClusterAgent, Webhook}
 	}
 
-	if cluster.Name == "local" {
-		clusterID = "local"
-		requiredDeployments = []string{Rancher, Webhook, Fleet, CapiControllerManager}
+	if clusterName == localCluster {
+		clusterID = localCluster
+
+		if client.Flags.GetValue(environmentflag.NoMCM) {
+			requiredDeployments = []string{Rancher, Webhook, CapiControllerManager}
+		} else {
+			requiredDeployments = []string{Rancher, Webhook, Fleet, CapiControllerManager}
+		}
+
 		if ok, err := actionClusters.IsRancherVersionAbove(client, "v2.13.0"); err == nil && ok {
 			requiredDeployments = append(requiredDeployments, CapiControllerManager)
 		}
@@ -586,7 +611,7 @@ func VerifyClusterDeployments(client *rancher.Client, cluster *v1.SteveAPIObject
 				return false, nil
 			}
 
-			if k8sDeployment == nil || k8sDeployment.Name == "" || k8sDeployment.Spec.Replicas == nil {
+			if k8sDeployment.Name == "" || k8sDeployment.Spec.Replicas == nil {
 				continue
 			}
 
@@ -602,7 +627,7 @@ func VerifyClusterDeployments(client *rancher.Client, cluster *v1.SteveAPIObject
 	})
 
 	if err != nil {
-		return fmt.Errorf("Not all required deployments exist on cluster (%s): %v", cluster.Name, requiredDeployments)
+		return fmt.Errorf("Not all required deployments exist on cluster (%s): %v", clusterName, requiredDeployments)
 	}
 
 	logrus.Debug("Verifying all deployments")
@@ -621,7 +646,7 @@ func VerifyClusterDeployments(client *rancher.Client, cluster *v1.SteveAPIObject
 				return false, nil
 			}
 
-			if k8sDeployment == nil || k8sDeployment.Name == "" || k8sDeployment.Spec.Replicas == nil {
+			if k8sDeployment.Name == "" || k8sDeployment.Spec.Replicas == nil {
 				continue
 			}
 			if k8sDeployment.Status.AvailableReplicas != *k8sDeployment.Spec.Replicas {
