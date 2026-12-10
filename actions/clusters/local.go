@@ -7,7 +7,9 @@ import (
 	"strings"
 
 	"github.com/Masterminds/semver/v3"
+	v3 "github.com/rancher/rancher/pkg/apis/management.cattle.io/v3"
 	"github.com/rancher/shepherd/clients/rancher"
+	steveV1 "github.com/rancher/shepherd/clients/rancher/v1"
 )
 
 const (
@@ -19,12 +21,19 @@ var rancherVersionPattern = regexp.MustCompile(rancherVersionRegex)
 
 // IsRancherVersionAbove returns true when the Rancher server version is greater than minVersion.
 func IsRancherVersionAbove(client *rancher.Client, minVersion string) (bool, error) {
-	serverVersionRawValue, err := client.Management.Setting.ByID(serverVersionSetting)
+	settingResp, err := client.Steve.SteveType("management.cattle.io.setting").ByID(serverVersionSetting)
 	if err != nil {
 		return false, err
 	}
 
-	serverVersion, err := parseRancherVersion(serverVersionRawValue.Value)
+	setting := &v3.Setting{}
+	if err := steveV1.ConvertToK8sType(settingResp.JSONResp, setting); err != nil {
+		return false, err
+	}
+
+	rawVersion := setting.Value
+
+	serverVersion, err := parseRancherVersion(rawVersion)
 	if err != nil {
 		return false, err
 	}

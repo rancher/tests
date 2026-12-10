@@ -59,7 +59,7 @@ func airgapSetup(t *testing.T, clusterType string) airgapTest {
 	r.tunnel, err = ssh.StartBastionSSHTunnel(r.terraformConfig.AirgapBastion, r.standaloneConfig.OSUser, sshKey, "8443", r.standaloneConfig.RancherHostname, "443")
 	require.NoError(t, err)
 
-	client, err := ranchersetup.PostRancherSetup(t, r.terraformOptions, r.rancherConfig, r.session, r.terraformConfig.Standalone.RancherHostname, keyPath, false)
+	client, err := ranchersetup.PostRancherSetup(t, r.terraformOptions, r.rancherConfig, r.standaloneConfig, r.session, r.terraformConfig.Standalone.RancherHostname, keyPath, false)
 	require.NoError(t, err)
 
 	r.client = client

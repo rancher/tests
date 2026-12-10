@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -10,7 +11,6 @@ import (
 	"github.com/rancher/shepherd/clients/rancher"
 	management "github.com/rancher/shepherd/clients/rancher/generated/management/v3"
 	v1 "github.com/rancher/shepherd/clients/rancher/v1"
-	"github.com/rancher/shepherd/extensions/kubeapi/cluster"
 	"github.com/rancher/shepherd/extensions/token"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	kwait "k8s.io/apimachinery/pkg/util/wait"
@@ -53,9 +53,9 @@ func PostRancherInstall(adminClient *rancher.Client, adminPassword string) error
 	}
 
 	var userList *management.UserCollection
-	err = kwait.Poll(500*time.Millisecond, 2*time.Minute, func() (done bool, err error) {
+	err = kwait.PollUntilContextTimeout(context.TODO(), 500*time.Millisecond, 2*time.Minute, false, func(ctx context.Context) (bool, error) {
 		userList, err = adminClient.Management.User.List(&types.ListOpts{
-			Filters: map[string]interface{}{
+			Filters: map[string]any{
 				"username": "admin",
 			},
 		})
@@ -87,7 +87,8 @@ func UpdateEULA(adminClient *rancher.Client) error {
 
 	urlSetting := &v3.Setting{}
 
-	err := kwait.Poll(500*time.Millisecond, 2*time.Minute, func() (done bool, err error) {
+	err := kwait.PollUntilContextTimeout(context.TODO(), 500*time.Millisecond, 2*time.Minute, false, func(ctx context.Context) (bool, error) {
+		var err error
 		steveClient, err = adminClient.Steve.ProxyDownstream(clusterName)
 		if err != nil {
 			return false, err
@@ -99,13 +100,6 @@ func UpdateEULA(adminClient *rancher.Client) error {
 			return false, nil
 		}
 
-		boolTemp, err := cluster.IsClusterActive(adminClient, clusterName)
-		if err != nil {
-			serverURL = err
-			return false, nil
-		} else if !boolTemp {
-			return false, nil
-		}
 		return true, nil
 	})
 	if err != nil {
@@ -134,7 +128,7 @@ func UpdateEULA(adminClient *rancher.Client) error {
 	}
 
 	var pollError error
-	err = kwait.Poll(500*time.Millisecond, 2*time.Minute, func() (done bool, err error) {
+	err = kwait.PollUntilContextTimeout(context.TODO(), 500*time.Millisecond, 2*time.Minute, false, func(ctx context.Context) (bool, error) {
 		_, err = steveClient.SteveType("management.cattle.io.setting").Create(settingEULA)
 
 		if err != nil && !strings.Contains(err.Error(), "409 Conflict") {

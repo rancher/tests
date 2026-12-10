@@ -14,6 +14,7 @@ import (
 	"github.com/rancher/shepherd/extensions/defaults"
 	"github.com/rancher/shepherd/extensions/defaults/stevetypes"
 	"github.com/rancher/shepherd/extensions/workloads/pods"
+	"github.com/rancher/shepherd/pkg/environmentflag"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -30,6 +31,7 @@ const (
 	errImagePull     = "ErrImagePull"
 	imagePullBackOff = "ImagePullBackOff"
 	crashLoopBackOff = "CrashLoopBackOff"
+	localCluster     = "local"
 )
 
 // VerifyReadyDaemonsetPods tries to poll the Steve API to verify the expected number of daemonset pods are in the Ready
@@ -77,6 +79,11 @@ func VerifyClusterPods(client *rancher.Client, cluster *v1.SteveAPIObject) error
 		return err
 	}
 
+	return VerifyPodsByClusterID(client, status.ClusterName)
+}
+
+// VerifyPodsByClusterID validates that all pods (excluding Helm pods) in the cluster with the given ID are in a good state.
+func VerifyPodsByClusterID(client *rancher.Client, clusterID string) error {
 	badPodsMap := make(map[string]*v1.SteveAPIObject)
 
 	err := kwait.PollUntilContextTimeout(
@@ -85,7 +92,7 @@ func VerifyClusterPods(client *rancher.Client, cluster *v1.SteveAPIObject) error
 		defaults.TenMinuteTimeout,
 		true,
 		func(ctx context.Context) (bool, error) {
-			downstreamClient, err := client.Steve.ProxyDownstream(status.ClusterName)
+			downstreamClient, err := client.Steve.ProxyDownstream(clusterID)
 			if err != nil {
 				return false, nil
 			}
@@ -177,6 +184,15 @@ func VerifyClusterPods(client *rancher.Client, cluster *v1.SteveAPIObject) error
 
 // VerifyExistingClustersPods verifies that all pods are in a good state on all existing clusters.
 func VerifyExistingClustersPods(client *rancher.Client) error {
+	if client.Flags.GetValue(environmentflag.NoMCM) {
+		logrus.Infof("Verifying pods on cluster (%s)", localCluster)
+		if err := VerifyPodsByClusterID(client, localCluster); err != nil {
+			return fmt.Errorf("cluster (%s) pods are not ready: %w", localCluster, err)
+		}
+
+		return nil
+	}
+
 	clusterList, err := client.Steve.SteveType(stevetypes.Provisioning).ListAll(nil)
 	if err != nil {
 		return err
