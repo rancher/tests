@@ -16,6 +16,7 @@ hb-post-release-upgrade-sanity.yml
 hb-sanity.yml
 hb-sanity-upgrade.yml
 ipv6-cluster-provisioning.yml
+mcm-feature-off.yml
 mixed-arch-cluster-provisioning.yml
 post-release-prime.yml
 prime-only-features.yml
