@@ -277,7 +277,7 @@ jobs:
               awsZoneLetter: "<HB_AWS_ZONE_LETTER>"
               awsRootSize: "<HB_AWS_ROOT_SIZE>"
               awsRoute53Zone: "<HB_AWS_ROUTE_53_ZONE>"
-              awsUser: "<HB_AWS_OS_USER>"
+              awsUser: "<HB_EKS_USER>"
               sshConnectionType: "<HB_SSH_CONNECTION_TYPE>"
               timeout: "<HB_SSH_TIMEOUT>"
               ipAddressType: "<HB_IP_ADDRESS_TYPE>"

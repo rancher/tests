@@ -281,7 +281,6 @@ jobs:
               rancherTagVersion: "${{ env.RANCHER_VERSION }}"
               registryUsername: "${{ env.DOCKERHUB_USERNAME }}"
               registryPassword: "${{ env.DOCKERHUB_PASSWORD }}"
-
             
           aksClusterConfig:
             dnsPrefix: "${{ env.HOSTNAME_PREFIX }}"

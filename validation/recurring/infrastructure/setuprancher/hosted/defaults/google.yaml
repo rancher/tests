@@ -39,8 +39,8 @@ terraform:
   standalone:
     bootstrapPassword: "<HB_RANCHER_ADMIN_PASSWORD>"
     certManagerVersion: "<HB_CERT_MANAGER_VERSION>"
-    osUser: "<HB_AWS_OS_USER>"
-    osGroup: "<HB_AWS_OS_GROUP>"
+    osUser: "<HB_GKE_USER>"
+    osGroup: "<HB_GKE_GROUP>"
     rancherChartRepository: "<HB_PRIME_HEAD_HELM_CHART_URL>"
     rancherImage: "<HB_PRIME_HEAD_RANCHER_IMAGE>"
     repo: "<HB_PRIME_HEAD_REPO>"
