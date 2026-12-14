@@ -69,7 +69,7 @@ configure_ssh_key() {
 
 install_packages() {
 	sudo apt-get -qq update
-	sudo apt install -y cloud-init iptables vim yq curl jq wget
+	sudo apt install -y cloud-init iptables vim yq curl jq wget apache2-utils
 
 	install_helm
 	install_docker

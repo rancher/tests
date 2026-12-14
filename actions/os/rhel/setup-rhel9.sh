@@ -84,7 +84,7 @@ register_subscription() {
 install_packages() {
 	sudo dnf install -y https://dl.fedoraproject.org/pub/epel/epel-release-latest-9.noarch.rpm
 	sudo dnf -q -y update
-	sudo dnf install -y cloud-init iptables vim-enhanced yq curl wget jq
+	sudo dnf install -y cloud-init iptables vim-enhanced yq curl wget jq httpd-tools
 
 	install_helm
 	install_docker

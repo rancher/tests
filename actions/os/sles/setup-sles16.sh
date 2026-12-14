@@ -93,7 +93,7 @@ install_packages() {
 	"${ZYPP[@]}" zypper -q refresh
 	"${ZYPP[@]}" zypper -q update -y
 
-	"${ZYPP[@]}" zypper install -y cloud-init vim wget curl
+	"${ZYPP[@]}" zypper install -y cloud-init vim wget curl apache2-utils
 
 	install_yq
 	install_helm
