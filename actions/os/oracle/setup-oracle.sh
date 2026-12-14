@@ -70,7 +70,7 @@ configure_ssh_key() {
 
 install_packages() {
 	sudo dnf -q -y update
-	sudo dnf install -y cloud-init iptables grubby vim-enhanced yq curl wget jq
+	sudo dnf install -y cloud-init iptables grubby vim-enhanced yq curl wget jq httpd-tools
     
 	install_helm
 	install_docker
