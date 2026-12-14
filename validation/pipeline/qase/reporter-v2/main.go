@@ -146,10 +146,11 @@ func readTestResults() ([]testresult.GoTestOutput, error) {
 	return outputLines, nil
 }
 
-// parseTestResults parses the results.json into a test results object
+// parseTestResults parses the results.json into a test results object. A test that is retried shows up as several runs of the
+// same test; each run replaces the previous one, so the status of the last attempt wins and a test that eventually passes is
+// reported as passed.
 func parseTestResults(outputs []testresult.GoTestOutput) map[string]*testresult.GoTestResult {
 	finalTestResults := map[string]*testresult.GoTestResult{}
-	var timeoutFailure bool
 
 	for _, output := range outputs {
 		var tableTestName string
@@ -158,24 +159,21 @@ func parseTestResults(outputs []testresult.GoTestOutput) map[string]*testresult.
 			tableTestName = testName[len(testName)-1]
 		}
 
-		if output.Action == "run" && tableTestName != "" {
-			newTestResult := &testresult.GoTestResult{Name: tableTestName, Package: output.Package}
-			finalTestResults[tableTestName] = newTestResult
-		} else if output.Action == "output" && tableTestName != "" {
-			goTestResult := finalTestResults[tableTestName]
+		if tableTestName == "" {
+			continue
+		}
+
+		switch output.Action {
+		case "run":
+			finalTestResults[tableTestName] = &testresult.GoTestResult{Name: tableTestName, Package: output.Package}
+		case "output":
+			goTestResult := getOrCreateTestResult(finalTestResults, tableTestName, output.Package)
 			goTestResult.StackTrace += output.Output
-		} else if (output.Action == qase.FailStatus || output.Action == qase.PassStatus || output.Action == qase.SkipStatus) && tableTestName != "" {
-			if tableTestName != "" {
-				goTestResult := finalTestResults[tableTestName]
-				goTestResult.StackTrace += output.Output
-				goTestResult.Status = output.Action
-				goTestResult.Elapsed = output.Elapsed
-			} else {
-				goTestResult := finalTestResults[tableTestName]
-				goTestResult.StackTrace += output.Output
-			}
-		} else if output.Action == qase.FailStatus && tableTestName != "" {
-			timeoutFailure = true
+		case qase.FailStatus, qase.PassStatus, qase.SkipStatus:
+			goTestResult := getOrCreateTestResult(finalTestResults, tableTestName, output.Package)
+			goTestResult.StackTrace += output.Output
+			goTestResult.Status = output.Action
+			goTestResult.Elapsed = output.Elapsed
 		}
 	}
 
@@ -184,12 +182,27 @@ func parseTestResults(outputs []testresult.GoTestOutput) map[string]*testresult.
 		testName := testSuite[len(testSuite)-1]
 		testResult.Name = testName
 		testResult.TestSuite = testSuite[0 : len(testSuite)-1]
-		if timeoutFailure && testResult.Status == "" {
+
+		if testResult.Status == "" {
+			// the final attempt never reported a result (i.e. the run timed out or was killed)
 			testResult.Status = qase.FailStatus
+			testResult.StackTrace += "\nNo result was recorded for this test; the test run did not finish.\n"
 		}
 	}
 
 	return finalTestResults
+}
+
+// getOrCreateTestResult returns the result for a test, creating it when events arrive before the test's run event.
+func getOrCreateTestResult(results map[string]*testresult.GoTestResult, name, pkg string) *testresult.GoTestResult {
+	if result, ok := results[name]; ok {
+		return result
+	}
+
+	result := &testresult.GoTestResult{Name: name, Package: pkg}
+	results[name] = result
+
+	return result
 }
 
 // reportTestQases updates a qase test run with the results of a set of tests
