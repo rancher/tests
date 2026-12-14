@@ -11,7 +11,7 @@ on:
         options:
           - aws
       base_images:
-        description: 'Image list (required unless generate_all_supported_images is checked) i.e [{"id":"ami-0123","ssh_user":"ubuntu","suffix":"arm64","description":"Ubuntu base for arm64"}]'
+        description: 'Image list (required unless generate_all_supported_images is checked) i.e [{"id":"ami-0123","ssh_user":"ubuntu","suffix":"arm64","description":"Ubuntu base for arm64","immutable":false,"instance_type":"t3a.medium"}]'
         required: false
         type: string
       name_prefix:
@@ -42,6 +42,16 @@ on:
         description: "Update every image listed in the HB_AWS_SUPPORTED_OS_BASES secret"
         required: false
         default: false
+        type: boolean
+      verbose:
+        description: "log verbosity (true for verbose, false for minimal)"
+        required: false
+        default: false
+        type: boolean
+      enable_cleanup:
+        description: "Terminate the build instances when a build fails and after the run finishes. Uncheck to keep them for debugging (they must be deleted manually)"
+        required: false
+        default: true
         type: boolean
 
 permissions:
@@ -80,10 +90,15 @@ jobs:
             HB_OS_USER, HB_OS_USER
             HB_OS_PASSWORD, HB_OS_PASSWORD
             HB_SSH_PUBLIC_KEY, HB_SSH_PUBLIC_KEY
+            HB_SSH_PRIVATE_KEY, HB_SSH_PRIVATE_KEY
+            HB_SSH_PRIVATE_KEY_NAME, HB_SSH_PRIVATE_KEY_NAME
+            HB_WINDOWS_SSH_PRIVATE_KEY, HB_WINDOWS_SSH_PRIVATE_KEY
+            HB_WINDOWS_SSH_PRIVATE_KEY_NAME, HB_WINDOWS_SSH_PRIVATE_KEY_NAME
             HB_REDHAT_ORG, HB_REDHAT_ORG
             HB_REDHAT_ACTIVATION_KEY, HB_REDHAT_ACTIVATION_KEY
             HB_SLES_ACTIVATION_KEY, HB_SLES_ACTIVATION_KEY
             HB_SLES_EMAIL, HB_SLES_EMAIL
+            HB_SLE_MICRO_ACTIVATION_KEY, HB_SLE_MICRO_ACTIVATION_KEY
 
       - name: Get supported OS bases from Secrets Manager
         if: inputs.generate_all_supported_images
@@ -102,10 +117,15 @@ jobs:
             HB_OS_USER
             HB_OS_PASSWORD
             HB_SSH_PUBLIC_KEY
+            HB_SSH_PRIVATE_KEY
+            HB_SSH_PRIVATE_KEY_NAME
+            HB_WINDOWS_SSH_PRIVATE_KEY
+            HB_WINDOWS_SSH_PRIVATE_KEY_NAME
             HB_REDHAT_ORG
             HB_REDHAT_ACTIVATION_KEY
             HB_SLES_ACTIVATION_KEY
             HB_SLES_EMAIL
+            HB_SLE_MICRO_ACTIVATION_KEY
 
       - name: Create config.yaml
         run: |
@@ -117,12 +137,26 @@ jobs:
           EOF
           echo "CATTLE_TEST_CONFIG=${{ github.workspace }}/config.yaml" >> "$GITHUB_ENV"
 
+      - name: Set up SSH Keys
+        id: setup-ssh-keys
+        uses: ./.github/actions/setup-ssh-keys
+        with:
+          ssh-private-key: ${{ fromJSON(env.HB_SSH_PRIVATE_KEY).value }}
+          ssh-private-key-name: ${{ fromJSON(env.HB_SSH_PRIVATE_KEY_NAME).value }}
+          windows-ssh-private-key: ${{ fromJSON(env.HB_WINDOWS_SSH_PRIVATE_KEY).value }}
+          windows-ssh-private-key-name: ${{ fromJSON(env.HB_WINDOWS_SSH_PRIVATE_KEY_NAME).value }}
+
       - name: Update image
         env:
           PROVIDER: ${{ inputs.provider }}
           BASE_IMAGES: ${{ inputs.base_images }}
           GENERATE_ALL: ${{ inputs.generate_all_supported_images }}
           PARALLEL: ${{ inputs.parallel }}
+          ENABLE_CLEANUP: ${{ inputs.enable_cleanup }}
+          VERBOSE: ${{ inputs.verbose }}
+          IMAGE_SSH_KEY_NAME: ${{ steps.setup-ssh-keys.outputs.ssh-private-key-name }}
+          IMAGE_SSH_PRIVATE_KEY_FILE: ${{ steps.setup-ssh-keys.outputs.ssh-private-key-path }}
+          IMAGE_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
           SUPPORTED_OS_BASES: ${{ env.HB_AWS_SUPPORTED_OS_BASES }}
           NAME_PREFIX: ${{ inputs.name_prefix }}
           NAME_SUFFIX: ${{ inputs.name_suffix }}
@@ -134,6 +168,7 @@ jobs:
           IMAGE_RHSM_ACTIVATION_KEY: ${{ fromJSON(env.HB_REDHAT_ACTIVATION_KEY).value }}
           IMAGE_SLES_REGISTRATION_CODE: ${{ fromJSON(env.HB_SLES_ACTIVATION_KEY).value }}
           IMAGE_SLES_EMAIL: ${{ fromJSON(env.HB_SLES_EMAIL).value }}
+          IMAGE_SLE_MICRO_REGISTRATION_CODE: ${{ fromJSON(env.HB_SLE_MICRO_ACTIVATION_KEY).value }}
         run: |
           set -o pipefail
           if [[ "$GENERATE_ALL" == "true" ]]; then
@@ -145,5 +180,26 @@ jobs:
           fi
           go run ./validation/recurring/imageupdater \
             --provider "$PROVIDER" \
-            --base-images "$BASE_IMAGES" --name-prefix "$NAME_PREFIX" --name-suffix "$NAME_SUFFIX" --description "$DESCRIPTION" --parallel "$PARALLEL" 2>&1 |
+            --base-images "$BASE_IMAGES" --name-prefix "$NAME_PREFIX" --name-suffix "$NAME_SUFFIX" --description "$DESCRIPTION" --parallel "$PARALLEL" --cleanup="$ENABLE_CLEANUP" --verbose="$VERBOSE" 2>&1 |
             sed -u -E 's/\bami-[0-9a-f]+\b/***/g; s/\b([0-9]{1,3}\.){3}[0-9]{1,3}\b/***/g; s/\b([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\b/***/g; s/[0-9a-fA-F:]*[0-9a-fA-F]::[0-9a-fA-F:]*/***/g'
+
+      - name: Clean up build instances
+        if: always() && inputs.enable_cleanup && inputs.provider == 'aws'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ env.HB_AWS_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ env.HB_AWS_SECRET_KEY }}
+          AWS_SESSION_TOKEN: ""
+          AWS_DEFAULT_REGION: ${{ fromJSON(env.HB_AWS_REGION).value }}
+          RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          # Deletes any build instance this run left behind (failed or cancelled builds). Packer tags them with the run ID.
+          ids=$(aws ec2 describe-instances \
+            --filters "Name=tag:ImageUpdaterRun,Values=$RUN_ID" "Name=instance-state-name,Values=pending,running,stopping,stopped" \
+            --query 'Reservations[].Instances[].InstanceId' --output text)
+          if [[ -z "$ids" ]]; then
+            echo "No build instances to clean up"
+            exit 0
+          fi
+          echo "Terminating $(wc -w <<< "$ids") build instance(s)"
+          # shellcheck disable=SC2086
+          aws ec2 terminate-instances --instance-ids $ids >/dev/null
