@@ -93,7 +93,7 @@ jobs:
     environment: prime-head
     env:
       RANCHER2_PROVIDER_VERSION: "${{ vars[format('RANCHER2_PROVIDER_VERSION_2_{0}', matrix.version)] }}"
-      HOSTNAME_PREFIX: "mcm-${{ matrix.version }}"
+      HOSTNAME_PREFIX: "hb-gha-mcm-${{ matrix.version }}"
 
     steps:
       - name: Checkout repository

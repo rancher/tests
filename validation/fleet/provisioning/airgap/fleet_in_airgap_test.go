@@ -174,6 +174,7 @@ func (a *AirGapRKE2CustomClusterTestSuite) TestCustomClusterWithGitRepo() {
 		testClusterConfig.KubernetesVersion = a.clustersConfig.RKE2KubernetesVersions[0]
 		testClusterConfig.CNI = a.clustersConfig.CNIs[0]
 
+		testClusterConfig.TestName = a.T().Name()
 		clusterObject, err := provisioning.CreateProvisioningAirgapCustomCluster(a.standardClient, testClusterConfig, a.corralPackage)
 		reports.TimeoutClusterReport(clusterObject, err)
 		require.NoError(a.T(), err)

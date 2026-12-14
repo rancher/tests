@@ -42,6 +42,8 @@ func ProvisionRKE2K3SCluster(t *testing.T, client *rancher.Client, clusterType s
 		}
 	}
 
+	clusterConfig.TestName = t.Name()
+
 	if isCustomCluster {
 		externalNodeProvider := provisioning.ExternalNodeProviderSetup(clusterConfig.NodeProvider)
 

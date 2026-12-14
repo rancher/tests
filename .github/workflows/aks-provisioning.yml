@@ -89,7 +89,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: hosted
     env:
-      HOSTNAME_PREFIX: "aks-${{ matrix.version }}"
+      HOSTNAME_PREFIX: "hb-gha-aks-${{ matrix.version }}"
 
     steps:
       - name: Checkout repository

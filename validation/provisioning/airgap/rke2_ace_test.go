@@ -80,6 +80,7 @@ func TestAirgapRKE2ACE(t *testing.T) {
 			operations.LoadObjectFromMap(ec2.ConfigurationFileKey, r.cattleConfig, awsEC2Configs)
 
 			logrus.Info("Provisioning cluster")
+			clusterConfig.TestName = t.Name()
 			cluster, err := provisioning.CreateProvisioningAirgapCustomCluster(tt.client, clusterConfig, &externalNodeProvider, awsEC2Configs, r.terraformConfig.AirgapBastion)
 			require.NoError(t, err)
 

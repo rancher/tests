@@ -100,6 +100,7 @@ func TestImportRKE2IPv6(t *testing.T) {
 			var err error
 
 			rancherConfig, terraformConfig, terratestConfig, _ := tfpConfig.LoadTFPConfigs(r.cattleConfig)
+			terraformConfig.ResourcePrefix = provisioning.NamePrefix(terraformConfig.ResourcePrefix, t.Name())
 			terratestConfig.Nodepools = tt.nodePools
 
 			if containsIPv4(terraformConfig.AWSConfig.ClusterCIDR) || containsIPv4(terraformConfig.AWSConfig.ServiceCIDR) {

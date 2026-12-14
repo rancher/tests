@@ -101,6 +101,7 @@ func TestImportK3SIPv6(t *testing.T) {
 			var err error
 
 			rancherConfig, terraformConfig, terratestConfig, _ := tfpConfig.LoadTFPConfigs(k.cattleConfig)
+			terraformConfig.ResourcePrefix = provisioning.NamePrefix(terraformConfig.ResourcePrefix, t.Name())
 			terratestConfig.Nodepools = tt.nodePools
 
 			if containsIPv4(terraformConfig.AWSConfig.ClusterCIDR) || containsIPv4(terraformConfig.AWSConfig.ServiceCIDR) {

@@ -104,7 +104,7 @@ jobs:
     environment: prime-head
     env:
       RANCHER2_PROVIDER_VERSION: "${{ vars[format('RANCHER2_PROVIDER_VERSION_2_{0}', matrix.version)] }}"
-      HOSTNAME_PREFIX: "gha-prov-${{ matrix.version }}"
+      HOSTNAME_PREFIX: "hb-gha-prov-${{ matrix.version }}"
 
     steps:
       - name: Checkout repository
@@ -315,6 +315,7 @@ jobs:
               zone: "<HB_AWS_ZONE_LETTER>"
 
           clusterConfig:
+            resourcePrefix: "${{ env.RESOURCE_PREFIX }}"
             registries:
               rke2Password: "${{ env.DOCKERHUB_PASSWORD }}"
               rke2Username: "${{ env.DOCKERHUB_USERNAME }}"
@@ -415,7 +416,7 @@ jobs:
         if: always() && env.CLEANUP_ENABLED == 'true'
         uses: ./.github/actions/aws-cleanup
         with:
-          prefix: "auto-${{ env.HOSTNAME_PREFIX }}"
+          prefix: "${{ env.HOSTNAME_PREFIX }}"
           region: "${{ fromJSON(env.HB_AWS_REGION).value }}"
 
       - name: AWS Custodian Downstream Cleanup - Custom

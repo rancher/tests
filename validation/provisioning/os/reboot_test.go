@@ -100,6 +100,7 @@ func TestReboot(t *testing.T) {
 			machineConfigSpec := provider.LoadMachineConfigFunc(r.cattleConfig)
 
 			logrus.Infof("Provisioning cluster for reboot test (%s)", tt.name)
+			clusterConfig.TestName = t.Name()
 			cluster, err := provisioning.CreateProvisioningCluster(testClient, provider, credentialSpec, clusterConfig, machineConfigSpec, nil)
 			require.NoError(t, err)
 

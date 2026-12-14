@@ -117,7 +117,7 @@ jobs:
     environment: ${{ matrix.prime && 'prime' || 'latest' }}
     env:
       RANCHER2_PROVIDER_VERSION: "${{ vars[format('RANCHER2_PROVIDER_VERSION_2_{0}', matrix.version)] }}"
-      HOSTNAME_PREFIX: "${{ matrix.prime && format('pr-up-{0}', matrix.version) || format('hb-com-{0}', matrix.version) }}"
+      HOSTNAME_PREFIX: "${{ matrix.prime && format('hb-gha-pr-up-{0}', matrix.version) || format('hb-gha-com-up-{0}', matrix.version) }}"
 
     steps:
       - name: Checkout repository
@@ -307,6 +307,7 @@ jobs:
               upgradedRancherTagVersion: "${{ env.UPGRADED_RANCHER_VERSION }}"
 
           clusterConfig:
+            resourcePrefix: "${{ env.RESOURCE_PREFIX }}"
             provider: "<HB_PROVIDER>"
             nodeProvider: "<HB_NODE_PROVIDER>"
             pathToRepo: "<HB_PATH_TO_TESTS_REPO>"

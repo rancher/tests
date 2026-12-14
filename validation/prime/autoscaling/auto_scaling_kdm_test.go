@@ -76,6 +76,7 @@ func TestAutoScalingKDM(t *testing.T) {
 				require.NoError(t, err)
 
 				logrus.Infof("Provisioning %s cluster with k8s version %s", tt.clusterType, version)
+				clusterConfig.TestName = t.Name()
 				cluster, err := provisioning.CreateProvisioningCluster(tt.client, provider, credentialSpec, clusterConfig, machineConfigSpec, nil)
 				require.NoError(t, err)
 

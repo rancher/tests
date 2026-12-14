@@ -35,9 +35,11 @@ type ClusterConfig struct {
 	PathToRepo           string                                   `json:"pathToRepo" yaml:"pathToRepo"`
 	IPv6Cluster          bool                                     `json:"ipv6Cluster" yaml:"ipv6Cluster" default:"false"`
 	ResourcePrefix       string                                   `json:"resourcePrefix" yaml:"resourcePrefix" default:""`
-	BastionUser          string                                   `json:"bastionUser" yaml:"bastionUser" default:""`
-	BastionWindowsUser   string                                   `json:"bastionWindowsUser" yaml:"bastionWindowsUser" default:""`
-	MixedArchitecture    bool                                     `json:"mixedArchitecture" yaml:"mixedArchitecture" default:"false"`
+	// TestName is set by the running test and is included in generated cluster and node names; it is not read from the config file.
+	TestName           string `json:"-" yaml:"-"`
+	BastionUser        string `json:"bastionUser" yaml:"bastionUser" default:""`
+	BastionWindowsUser string `json:"bastionWindowsUser" yaml:"bastionWindowsUser" default:""`
+	MixedArchitecture  bool   `json:"mixedArchitecture" yaml:"mixedArchitecture" default:"false"`
 }
 
 // ConvertConfigToClusterConfig converts the config from (user) provisioning input to a cluster config

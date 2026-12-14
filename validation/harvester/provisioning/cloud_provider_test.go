@@ -69,6 +69,7 @@ func (p *HarvesterProvisioningTestSuite) TestCloudProvider() {
 	machineConfigSpec := provider.LoadMachineConfigFunc(p.cattleConfig)
 
 	logrus.Infof("Provisioning cluster")
+	clusterConfig.TestName = p.T().Name()
 	cluster, err := provisioning.CreateProvisioningCluster(p.client, provider, credentialSpec, clusterConfig, machineConfigSpec, nil)
 	require.NoError(p.T(), err)
 

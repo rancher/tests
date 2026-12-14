@@ -112,6 +112,7 @@ func TestHostnameTruncation(t *testing.T) {
 			machineConfigSpec := provider.LoadMachineConfigFunc(k.cattleConfig)
 
 			logrus.Info("Provisioning cluster")
+			clusterConfig.TestName = t.Name()
 			cluster, err := provisioning.CreateProvisioningCluster(tt.client, provider, credentialSpec, clusterConfig, machineConfigSpec, hostnamePools)
 			require.NoError(t, err)
 

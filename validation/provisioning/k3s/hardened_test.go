@@ -109,6 +109,7 @@ func TestHardened(t *testing.T) {
 			operations.LoadObjectFromMap(ec2.ConfigurationFileKey, k.cattleConfig, awsEC2Configs)
 
 			logrus.Info("Provisioning cluster")
+			clusterConfig.TestName = t.Name()
 			cluster, err := provisioning.CreateProvisioningCustomCluster(tt.client, &externalNodeProvider, clusterConfig, awsEC2Configs)
 			require.NoError(t, err)
 

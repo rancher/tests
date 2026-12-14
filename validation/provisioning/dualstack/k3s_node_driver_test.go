@@ -131,6 +131,7 @@ func TestNodeDriverK3S(t *testing.T) {
 			}
 
 			logrus.Info("Provisioning cluster")
+			clusterConfig.TestName = t.Name()
 			cluster, err := provisioning.CreateProvisioningCluster(tt.client, provider, credentialSpec, clusterConfig, machineConfigSpec, nil)
 			require.NoError(t, err)
 

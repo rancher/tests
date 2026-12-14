@@ -103,6 +103,7 @@ func TestImported(t *testing.T) {
 			var err error
 
 			rancherConfig, terraformConfig, terratestConfig, _ := tfpConfig.LoadTFPConfigs(r.cattleConfig)
+			terraformConfig.ResourcePrefix = provisioning.NamePrefix(terraformConfig.ResourcePrefix, t.Name())
 			terratestConfig.Nodepools = tt.nodePools
 
 			logrus.Info("Provisioning imported cluster")

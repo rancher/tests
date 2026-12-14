@@ -1,9 +1,9 @@
----
 name: "Uniquify HOSTNAME_PREFIX"
-description: "Appends random alphanumeric characters to HOSTNAME_PREFIX"
+description: "Appends random alphanumeric characters to HOSTNAME_PREFIX (format: hb-gha-<test-name>-<unique string>). The original prefix is kept in RESOURCE_PREFIX, since cluster names get their own random suffix."
 runs:
   using: "composite"
   steps:
     - shell: bash
       run: |
-        echo "HOSTNAME_PREFIX=${HOSTNAME_PREFIX}-$(head /dev/urandom | tr -dc a-z0-9 | head -c2)" >> "$GITHUB_ENV"
+        echo "RESOURCE_PREFIX=${HOSTNAME_PREFIX}" >> "$GITHUB_ENV"
+        echo "HOSTNAME_PREFIX=${HOSTNAME_PREFIX}-$(head /dev/urandom | tr -dc a-z0-9 | head -c3)" >> "$GITHUB_ENV"

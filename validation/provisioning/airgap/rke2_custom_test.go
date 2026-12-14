@@ -96,6 +96,7 @@ func TestCustomRKE2Airgap(t *testing.T) {
 			}
 
 			logrus.Info("Provisioning cluster")
+			clusterConfig.TestName = t.Name()
 			cluster, err := provisioning.CreateProvisioningAirgapCustomCluster(tt.client, clusterConfig, &externalNodeProvider, awsEC2Configs, r.terraformConfig.AirgapBastion)
 			require.NoError(t, err)
 

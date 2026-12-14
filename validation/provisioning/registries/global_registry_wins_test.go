@@ -71,6 +71,7 @@ func TestGlobalRegistryWindows(t *testing.T) {
 			}
 
 			logrus.Infof("Provisioning %s cluster", tt.clusterType)
+			clusterConfig.TestName = t.Name()
 			cluster, err := provisioning.CreateProvisioningCustomCluster(tt.client, &externalNodeProvider, clusterConfig, awsEC2Configs)
 			require.NoError(t, err)
 

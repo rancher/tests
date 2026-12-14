@@ -97,6 +97,7 @@ func TestImported(t *testing.T) {
 			require.NoError(t, err)
 
 			rancherConfig, terraformConfig, terratestConfig, _ := tfpConfig.LoadTFPConfigs(r.cattleConfig)
+			terraformConfig.ResourcePrefix = provisioning.NamePrefix(terraformConfig.ResourcePrefix, t.Name())
 			versions, err := kubernetesversions.Default(testClient, tt.k8sType, nil)
 			require.NoError(t, err)
 			terratestConfig.KubernetesVersion = versions[0]

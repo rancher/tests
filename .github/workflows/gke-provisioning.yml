@@ -89,8 +89,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: hosted
     env:
-      HOSTNAME_PREFIX: "gke-${{ matrix.version }}"
-      OLD_HOSTNAME_PREFIX: "gke-${{ matrix.version }}"
+      HOSTNAME_PREFIX: "hb-gha-gke-${{ matrix.version }}"
+      OLD_HOSTNAME_PREFIX: "hb-gha-gke"
 
     steps:
       - name: Checkout repository

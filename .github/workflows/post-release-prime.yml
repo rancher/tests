@@ -109,7 +109,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: prime
     env:
-      HOSTNAME_PREFIX: "${{ format('gha-prime-2{0}', matrix.version) }}"
+      HOSTNAME_PREFIX: "hb-gha-prime-rel-${{ matrix.version }}"
 
     steps:
       - name: Checkout repository
@@ -274,6 +274,7 @@ jobs:
               rke2Version: "${{ fromJSON(env[format('HB_RKE2_VERSION_2_{0}', matrix.version)]).value }}"
 
           clusterConfig:
+            resourcePrefix: "${{ env.RESOURCE_PREFIX }}"
             provider: "<HB_PROVIDER>"
 
           prime:

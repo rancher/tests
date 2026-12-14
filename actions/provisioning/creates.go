@@ -3,6 +3,7 @@ package provisioning
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -41,6 +42,7 @@ import (
 	"github.com/rancher/tests/actions/pipeline"
 	"github.com/rancher/tests/actions/provisioninginput"
 	"github.com/rancher/tests/actions/ssh"
+	"github.com/rancher/tfp-automation/config"
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -60,11 +62,7 @@ const (
 func CreateProvisioningCluster(client *rancher.Client, provider Provider, credentialSpec cloudcredentials.CloudCredential, clustersConfig *clusters.ClusterConfig, machineConfigSpec machinepools.MachineConfigs, hostnameTruncation []machinepools.HostnameTruncation) (*v1.SteveAPIObject, error) {
 	var clusterName string
 
-	if clustersConfig.ResourcePrefix != "" {
-		clusterName = namegen.AppendRandomString(clustersConfig.ResourcePrefix)
-	} else {
-		clusterName = namegen.AppendRandomString(provider.Name.String())
-	}
+	clusterName = clusterNamePrefix(clustersConfig) + "-" + namegen.RandStringLower(3)
 
 	logrus.Debugf("Creating Cloud credential (%s)", clusterName)
 	cloudCredential, err := provider.CloudCredFunc(client, credentialSpec)
@@ -300,14 +298,10 @@ func CreateProvisioningCustomCluster(client *rancher.Client, externalNodeProvide
 		}
 	}
 
-	if clustersConfig.ResourcePrefix != "" {
-		clusterName = namegen.AppendRandomString(clustersConfig.ResourcePrefix)
-	} else {
-		clusterName = namegen.AppendRandomString(externalNodeProvider.Name)
-	}
+	clusterName = clusterNamePrefix(clustersConfig) + "-" + namegen.RandStringLower(3)
 
 	logrus.Debug("Creating custom cluster nodes")
-	nodes, err := externalNodeProvider.NodeCreationFunc(client, rolesPerPool, quantityPerPool, ec2Configs, clustersConfig.IPv6Cluster)
+	nodes, err := externalNodeProvider.NodeCreationFunc(client, rolesPerPool, quantityPerPool, ec2Configs, clustersConfig.IPv6Cluster, clusterName)
 	if err != nil {
 		return nil, err
 	}
@@ -520,14 +514,10 @@ func CreateProvisioningAirgapCustomCluster(client *rancher.Client, clustersConfi
 		}
 	}
 
-	if clustersConfig.ResourcePrefix != "" {
-		clusterName = namegen.AppendRandomString(clustersConfig.ResourcePrefix)
-	} else {
-		clusterName = namegen.AppendRandomString(externalNodeProvider.Name)
-	}
+	clusterName = clusterNamePrefix(clustersConfig) + "-" + namegen.RandStringLower(3)
 
 	logrus.Debug("Creating custom cluster nodes")
-	nodes, err := externalNodeProvider.AirgapNodeCreationFunc(client, rolesPerPool, quantityPerPool, ec2Configs)
+	nodes, err := externalNodeProvider.AirgapNodeCreationFunc(client, rolesPerPool, quantityPerPool, ec2Configs, clusterName)
 	if err != nil {
 		return nil, err
 	}
@@ -911,4 +901,45 @@ func DeleteRKE2K3SCustomClusterNodes(client *rancher.Client, clusterID string, c
 	}
 
 	return nil
+}
+
+// maxClusterNamePrefixLength keeps the generated cluster name (prefix, "-" and 3 random characters) well under the 63 character
+// limit that applies to cluster names and to the machine names derived from them.
+const maxClusterNamePrefixLength = 44
+
+var nonAlphanumeric = regexp.MustCompile(`[^a-z0-9]+`)
+
+// clusterNamePrefix returns the cluster name prefix for a cluster config: the resource prefix (hb-gha-<workflow>) followed by
+// the name of the running test, so the cluster and its nodes can be traced back to their test.
+func clusterNamePrefix(clustersConfig *clusters.ClusterConfig) string {
+	return NamePrefix(clustersConfig.ResourcePrefix, clustersConfig.TestName)
+}
+
+// NamePrefix returns prefix followed by a name derived from testName (hb-gha-<workflow>-<test>). When prefix is empty the default
+// prefix (auto, what was used before the standardized prefixes) is used.
+func NamePrefix(prefix, testName string) string {
+	if prefix == "" {
+		prefix = config.DefaultResourcePrefix
+	}
+
+	if i := strings.LastIndex(testName, "/"); i >= 0 {
+		testName = testName[i+1:]
+	}
+
+	testName = strings.Trim(nonAlphanumeric.ReplaceAllString(strings.ToLower(testName), "-"), "-")
+	testName = strings.TrimPrefix(testName, "test-")
+
+	if testName == "" {
+		return prefix
+	}
+
+	if room := maxClusterNamePrefixLength - len(prefix) - 1; room < len(testName) {
+		if room < 1 {
+			return prefix
+		}
+
+		testName = strings.Trim(testName[:room], "-")
+	}
+
+	return prefix + "-" + testName
 }

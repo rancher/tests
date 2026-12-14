@@ -99,7 +99,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: prime-head
     env:
-      HOSTNAME_PREFIX: "r2${{ matrix.version }}"
+      HOSTNAME_PREFIX: "hb-gha-registries-${{ matrix.version }}"
       RANCHER2_PROVIDER_VERSION: "${{ vars[format('RANCHER2_PROVIDER_VERSION_2_{0}', matrix.version)] }}"
 
     steps:
@@ -298,7 +298,7 @@ jobs:
               useAuthGlobalRegistry: ${{ matrix.version == '16' || matrix.version == '15' }}
 
           clusterConfig:
-            resourcePrefix: "${{ env.HOSTNAME_PREFIX }}"
+            resourcePrefix: "${{ env.RESOURCE_PREFIX }}"
 
           awsEC2Configs:
             awsSecretAccessKey: "$AWS_SECRET_KEY"
@@ -380,7 +380,7 @@ jobs:
         if: always() && env.CLEANUP_ENABLED == 'true'
         uses: ./.github/actions/aws-cleanup
         with:
-          prefix: "auto-${{ env.HOSTNAME_PREFIX }}"
+          prefix: "${{ env.HOSTNAME_PREFIX }}"
           region: "${{ fromJSON(env.HB_AWS_REGION).value }}"
 
       - name: AWS Custodian Downstream Cleanup - Custom

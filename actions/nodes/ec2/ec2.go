@@ -27,7 +27,7 @@ const (
 )
 
 // CreateNodes creates `quantityPerPool[n]` number of ec2 instances
-func CreateNodes(client *rancher.Client, rolesPerPool []string, quantityPerPool []int32, ec2Configs *rancherEc2.AWSEC2Configs, ipv6Cluster bool) (ec2Nodes []*nodes.Node, err error) {
+func CreateNodes(client *rancher.Client, rolesPerPool []string, quantityPerPool []int32, ec2Configs *rancherEc2.AWSEC2Configs, ipv6Cluster bool, nodeNamePrefix string) (ec2Nodes []*nodes.Node, err error) {
 	awsCredentials := cloudcredentials.LoadCloudCredential(providers.AWS).AmazonEC2CredentialConfig
 	if awsCredentials == nil {
 		return nil, errors.New("AWS credentials are not configured")
@@ -86,7 +86,7 @@ func CreateNodes(client *rancher.Client, rolesPerPool []string, quantityPerPool 
 					Tags: []*ec2.Tag{
 						{
 							Key:   aws.String("Name"),
-							Value: aws.String(nodeBaseName + namegenerator.RandStringLower(5)),
+							Value: aws.String(instanceName(nodeBaseName, nodeNamePrefix)),
 						},
 						{
 							Key:   aws.String("CICD"),
@@ -181,7 +181,7 @@ func CreateNodes(client *rancher.Client, rolesPerPool []string, quantityPerPool 
 }
 
 // CreateNodes creates `quantityPerPool[n]` number of ec2 instances
-func CreateAirgappedNodes(client *rancher.Client, rolesPerPool []string, quantityPerPool []int32, ec2Configs *rancherEc2.AWSEC2Configs) (ec2Nodes []*nodes.Node, err error) {
+func CreateAirgappedNodes(client *rancher.Client, rolesPerPool []string, quantityPerPool []int32, ec2Configs *rancherEc2.AWSEC2Configs, nodeNamePrefix string) (ec2Nodes []*nodes.Node, err error) {
 	awsCredentials := cloudcredentials.LoadCloudCredential(providers.AWS).AmazonEC2CredentialConfig
 	if awsCredentials == nil {
 		return nil, errors.New("AWS credentials are not configured")
@@ -241,7 +241,7 @@ func CreateAirgappedNodes(client *rancher.Client, rolesPerPool []string, quantit
 					Tags: []*ec2.Tag{
 						{
 							Key:   aws.String("Name"),
-							Value: aws.String(nodeBaseName + namegenerator.RandStringLower(5)),
+							Value: aws.String(instanceName(nodeBaseName, nodeNamePrefix)),
 						},
 						{
 							Key:   aws.String("CICD"),
@@ -409,4 +409,14 @@ func RebootNode(client *rancher.Client, node nodes.Node, provisioningClusterID, 
 	}
 
 	return nil
+}
+
+// instanceName returns the EC2 Name tag for a custom node. When nodeNamePrefix is set (the cluster name, which carries the
+// hb-gha-<workflow>-<test> prefix) it is used instead of the CICD tag so the instance can be traced to its test.
+func instanceName(nodeBaseName, nodeNamePrefix string) string {
+	if nodeNamePrefix != "" {
+		return nodeNamePrefix + "-" + namegenerator.RandStringLower(3)
+	}
+
+	return nodeBaseName + namegenerator.RandStringLower(3)
 }

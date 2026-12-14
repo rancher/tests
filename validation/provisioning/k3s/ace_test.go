@@ -101,6 +101,7 @@ func TestACE(t *testing.T) {
 	machineConfigSpec := provider.LoadMachineConfigFunc(k.cattleConfig)
 
 	logrus.Info("Provisioning downstream cluster")
+	clusterConfig.TestName = t.Name()
 	cluster, err := provisioning.CreateProvisioningCluster(k.standardUserClient, provider, credentialSpec, clusterConfig, machineConfigSpec, nil)
 	require.NoError(t, err)
 

@@ -102,7 +102,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: prime-head
     env:
-      HOSTNAME_PREFIX: "gha-r${{ matrix.version }}"
+      HOSTNAME_PREFIX: "hb-gha-day2-imp-${{ matrix.version }}"
       RANCHER2_PROVIDER_VERSION: "${{ vars[format('RANCHER2_PROVIDER_VERSION_2_{0}', matrix.version)] }}"
 
     steps:
@@ -269,7 +269,7 @@ jobs:
             privateKeyPath: "${{ steps.setup-ssh-keys.outputs.ssh-private-key-path }}"
             privateFullChainPath: "${{ steps.setup-certs.outputs.private-full-chain-tfp-path }}"
             privateCertKeyPath: "${{ steps.setup-certs.outputs.private-cert-key-tfp-path }}"
-            resourcePrefix: "${{ env.HOSTNAME_PREFIX }}"
+            resourcePrefix: "${{ env.RESOURCE_PREFIX }}"
             awsConfig:
               awsSubnetID: "<HB_AWS_SUBNET_ID>"
               etcdSnapshotEndpoint: "<HB_S3_ENDPOINT>"
@@ -359,7 +359,7 @@ jobs:
         if: always() && env.CLEANUP_ENABLED == 'true'
         uses: ./.github/actions/aws-cleanup
         with:
-          prefix: "auto-${{ env.HOSTNAME_PREFIX }}"
+          prefix: "${{ env.HOSTNAME_PREFIX }}"
           region: "${{ fromJSON(env.HB_AWS_REGION).value }}"
 
       - name: Revoke Runner IP

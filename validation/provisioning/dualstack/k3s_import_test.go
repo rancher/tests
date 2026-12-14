@@ -100,6 +100,7 @@ func TestImportK3SDualstack(t *testing.T) {
 			var err error
 
 			rancherConfig, terraformConfig, terratestConfig, _ := tfpConfig.LoadTFPConfigs(k.cattleConfig)
+			terraformConfig.ResourcePrefix = provisioning.NamePrefix(terraformConfig.ResourcePrefix, t.Name())
 			terratestConfig.Nodepools = tt.nodePools
 
 			logrus.Info("Provisioning imported cluster")
