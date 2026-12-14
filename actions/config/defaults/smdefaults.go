@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -19,6 +21,8 @@ import (
 	"github.com/rancher/shepherd/pkg/config/operations"
 	"github.com/sirupsen/logrus"
 )
+
+const runLocalEnvVar = "RUN_LOCAL"
 
 var awsSecretPlaceholderRegex = regexp.MustCompile(`<([^<>]+)>`)
 
@@ -49,8 +53,25 @@ func LoadSecretsManagerDefaults(cattleConfig map[string]any) (map[string]any, er
 		return nil, err
 	}
 
-	// Try default credentials first
-	if _, err := awsCfg.Credentials.Retrieve(ctx); err == nil {
+	runLocal, _ := strconv.ParseBool(os.Getenv(runLocalEnvVar))
+	hasStaticCreds := awsCredentials.AccessKey != "" && awsCredentials.SecretKey != ""
+
+	if runLocal && !hasStaticCreds {
+		logrus.Warningf("%s is set but no static AWS credentials are in the cattle config; falling back to default credentials", runLocalEnvVar)
+	}
+
+	if runLocal && hasStaticCreds {
+		logrus.Debugf("%s is set, using static credentials from config", runLocalEnvVar)
+		awsCfg.Credentials = credentials.NewStaticCredentialsProvider(
+			awsCredentials.AccessKey,
+			awsCredentials.SecretKey,
+			"",
+		)
+
+		if _, err := awsCfg.Credentials.Retrieve(ctx); err != nil {
+			return nil, fmt.Errorf("failed to use static credentials from config: %w", err)
+		}
+	} else if _, err := awsCfg.Credentials.Retrieve(ctx); err == nil {
 		logrus.Debugf("Using AWS credentials from default chain")
 	} else if awsCredentials.AccessKey != "" && awsCredentials.SecretKey != "" {
 		logrus.Debugf("Default credential chain failed, using static credentials from config")

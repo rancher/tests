@@ -713,6 +713,17 @@ Note: these defaults intentionally use AWS Secrets Manager placeholder values fo
 
 Note: these defaults are written to assume Prime behavior by default, including Prime-oriented network and resource selections unless the user explicitly overrides them with community-specific values.
 
+
+#### Running locally
+
+By default, placeholders are resolved using the standard AWS credential chain (environment variables, profiles, assumed roles), falling back to the static `accessKey`/`secretKey` in the `amazonec2credentialConfig` section of your cattle config. If you have AWS credentials exported in your shell that lack `secretsmanager:GetSecretValue` access, set `RUN_LOCAL=true` to skip the default chain and use the static credentials from your cattle config directly:
+
+```bash
+RUN_LOCAL=true go test ./validation/provisioning/rke2/... -run TestCustom
+```
+
+If `RUN_LOCAL` is set but no static credentials are configured, a warning is logged and the default chain is used.
+
 ## Logging
 This package supports several logging levels. You can set the logging levels via the cattle config and all levels above the provided level will be logged while all logs below that logging level will be omitted. 
 
