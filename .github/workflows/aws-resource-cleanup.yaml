@@ -1,0 +1,158 @@
+name: AWS Resource Cleanup
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report planned actions without changing AWS resources"
+        type: boolean
+        required: true
+        default: true
+  schedule:
+    - cron: "17 9 * * *"
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: aws-resource-cleanup
+  cancel-in-progress: false
+
+jobs:
+  discover-regions:
+    name: Discover enabled AWS regions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    outputs:
+      regions: ${{ steps.regions.outputs.matrix }}
+
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@8df5847569e6427dd6c4fb1cf565c83acfa8afa7 # v6
+        with:
+          role-to-assume: ${{ secrets.IAM_ROLE }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-duration-seconds: 3600
+
+      - name: Discover enabled AWS regions
+        id: regions
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # These regions returned explicit Organizations SCP denies.
+          skipped_regions=(
+            ap-south-1
+            eu-north-1
+            eu-west-3
+            eu-west-2
+            eu-west-1
+            ap-northeast-3
+            ap-northeast-2
+            ap-northeast-1
+            sa-east-1
+            ca-west-1
+            ap-southeast-1
+            ap-southeast-2
+          )
+
+          regions_json=$(aws ec2 describe-regions \
+            --all-regions \
+            --query "Regions[?OptInStatus=='opt-in-not-required' || OptInStatus=='opted-in'].RegionName" \
+            --output json)
+
+          if [[ -z "$regions_json" || "$regions_json" == "null" ]]; then
+            echo "::error::No enabled AWS regions were discovered."
+            exit 1
+          fi
+
+          # Remove the known SCP-restricted regions before creating the matrix.
+          matrix=$(jq -c --argjson skipped "$(printf '%s\n' "${skipped_regions[@]}" | jq -R . | jq -s .)" \
+            '[.[] | select(. as $region | ($skipped | index($region) | not))]' \
+            <<< "$regions_json")
+
+          if [[ "$matrix" == "[]" ]]; then
+            echo "::error::No permitted AWS regions remain after applying the SCP skip list."
+            exit 1
+          fi
+
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## AWS region discovery"
+            echo ""
+            echo "### Regions queued for cleanup"
+            jq -r '.[] | "- `" + . + "`"' <<< "$matrix"
+            echo ""
+            echo "### Regions skipped (known SCP restrictions)"
+            printf '%s\n' "${skipped_regions[@]}" | jq -Rr '"- `" + . + "`"'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "Discovered $(jq 'length' <<< "$matrix") permitted enabled regions."
+
+  cleanup:
+    name: Cleanup ${{ matrix.region }}
+    needs: discover-regions
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        region: ${{ fromJson(needs.discover-regions.outputs.regions) }}
+
+    env:
+      DRY_RUN: "true"
+      GRACE_DAYS: "3"
+      CLEANUP_TAG: CleanupScheduledAt
+      APPROVED_PREFIXES_BUCKET: ${{ vars.APPROVED_PREFIXES_BUCKET }}
+      APPROVED_PREFIXES_OBJECT: ${{ vars.APPROVED_PREFIXES_OBJECT }}
+      ENABLE_KEYPAIR_DELETION: "false"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure fresh AWS credentials for this region
+        uses: aws-actions/configure-aws-credentials@8df5847569e6427dd6c4fb1cf565c83acfa8afa7 # v6
+        with:
+          role-to-assume: ${{ secrets.IAM_ROLE }}
+          aws-region: ${{ matrix.region }}
+          role-duration-seconds: 3600
+
+      - name: Verify AWS identity and run regional cleanup
+        shell: bash
+        env:
+          AWS_REGION: ${{ matrix.region }}
+          AWS_DEFAULT_REGION: ${{ matrix.region }}
+        run: |
+          set -euo pipefail
+
+          echo "=========================================="
+          echo "Running AWS cleanup in: $AWS_REGION"
+          echo "=========================================="
+
+          aws sts get-caller-identity --query Arn --output text >/dev/null
+          bash .github/scripts/aws/cleanup.sh
+
+          echo "Successfully completed cleanup in $AWS_REGION."
+
+      - name: Regional result summary
+        if: always()
+        shell: bash
+        env:
+          REGION: ${{ matrix.region }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "## AWS cleanup: \`$REGION\`"
+            echo ""
+            echo "- Job result: **$JOB_STATUS**"
+            echo "- Dry run: **true**"
+          } >> "$GITHUB_STEP_SUMMARY"
