@@ -1,0 +1,67 @@
+rancher:
+  host: "<required>"
+  adminToken: "<required>"
+  insecure: true
+  cleanup: true
+
+clusterConfig:
+  machinePools:
+  - machinePoolConfig:
+      etcd: true
+      quantity: 1
+  - machinePoolConfig:
+      controlplane: true
+      quantity: 1
+  - machinePoolConfig:
+      worker: true
+      quantity: 1
+  kubernetesVersion: ""
+  cni: "calico"
+  provider: "vsphere"
+
+vmwarevsphereCredentials:
+  password: "<required>"
+  username: "<required>"
+  vcenter: "<required>"
+  vcenterPort: "443"
+
+vmwarevsphereMachineConfigs:
+  pool: "<required>"
+  datacenter: "<required>"
+  datastore: "<required>"
+  folder: "<required>"
+  hostsystem: "<required>"
+  vmwarevsphereMachineConfig:
+  - cfgparam: ["disk.enableUUID=TRUE"]
+    customAttribute: []
+    roles: ["etcd", "controlplane", "worker"]
+    cloneFrom: "<required>"
+    cpuCount: "<required>"
+    creationType: "template"
+    datastoreCluster: ""
+    diskSize: "<required>"
+    memorySize: "<required>"
+    network: ["/<required>"]
+    os: "linux"
+    sshPassword: "<required>"
+    sshPort: "22"
+    sshUser: "<required>"
+    tag: []
+    sshUserGroup: "<required>"
+  - cfgparam: ["disk.enableUUID=TRUE"]
+    customAttribute: []
+    roles: ["windows"]
+    cloneFrom: "<required>"
+    cloudConfig: "#cloud-config\n\n"
+    cpuCount: "<required>"
+    creationType: "template"
+    datastoreCluster: ""
+    diskSize: "<required>"
+    memorySize: "<required>"
+    network: ["/<required>"]
+    os: "windows"
+    sshPassword: "<required>"
+    sshPort: "22"
+    sshUser: "<required>"
+    tag: []
+    sshUserGroup: "<required>"

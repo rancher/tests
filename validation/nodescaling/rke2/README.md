@@ -14,7 +14,7 @@ All of the test cases in this package are listed below, keep in mind that all co
 ### Node Scaling Test
 
 #### Description:
-The node scaling test validates that node pools can be scaled up and down. All configurations are not required if an already provisioned cluster is provided to the test.
+The node scaling test validates that machine pools can be scaled up and down. All configurations are not required if an already provisioned cluster is provided to the test.
 
 #### Required Configurations:
 1. [Cloud Credential](#cloud-credential-config)
@@ -27,7 +27,23 @@ The node scaling test validates that node pools can be scaled up and down. All c
 3. `RKE2_Scale_Worker`
 
 #### Run Commands:
-1. `gotestsum --format standard-verbose --packages=github.com/rancher/tests/validation/nodescaling/rke2 --junitfile results.xml --jsonfile results.json -- -tags=validation -run TestScalingNodePools -timeout=60m -v`
+1. `gotestsum --format standard-verbose --packages=github.com/rancher/tests/validation/nodescaling/rke2 --junitfile results.xml --jsonfile results.json -- -tags=validation -run TestScalingMachinePools -timeout=60m -v`
+
+### Node Scaling Windows Test
+
+#### Description:
+The node scaling test validates that a Windows machine pool can be scaled up and down. All configurations are not required if an already provisioned cluster is provided to the test.
+
+#### Required Configurations:
+1. [Cloud Credential](#cloud-credential-config)
+2. [Cluster Config](#cluster-config)
+3. [Machine Config](#machine-config)
+
+#### Table Tests:
+1. `RKE2_Scale_Windows`
+
+#### Run Commands:
+1. `gotestsum --format standard-verbose --packages=github.com/rancher/tests/validation/nodescaling/rke2 --junitfile results.xml --jsonfile results.json -- -tags=wins -run TestScalingMachinePoolsWindows -timeout=60m -v`
 
 ## Configurations
 

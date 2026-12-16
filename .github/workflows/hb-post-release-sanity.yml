@@ -94,11 +94,7 @@ jobs:
         run: |
           versions='[]'
           case "$RANCHER_VERSION_INPUT" in
-            v2.16*)
-              if [[ "$RANCHER_VERSION_INPUT" != *-alpha* && "$RANCHER_VERSION_INPUT" != *-rc* && "$RANCHER_VERSION_INPUT" != *-head* ]]; then
-                versions='[{"version":"16","prime":false},{"version":"16","prime":true}]'
-              fi
-              ;;
+            v2.16*) [[ "$RANCHER_VERSION_INPUT" != *-alpha* && "$RANCHER_VERSION_INPUT" != *-rc* && "$RANCHER_VERSION_INPUT" != *-head* ]] && versions='[{"version":"16","prime":true}]' ;;
             v2.15*) [[ "$RANCHER_VERSION_INPUT" != *-alpha* && "$RANCHER_VERSION_INPUT" != *-rc* && "$RANCHER_VERSION_INPUT" != *-head* ]] && versions='[{"version":"15","prime":true}]' ;;
             v2.14*) [[ "$RANCHER_VERSION_INPUT" != *-alpha* && "$RANCHER_VERSION_INPUT" != *-rc* && "$RANCHER_VERSION_INPUT" != *-head* ]] && versions='[{"version":"14","prime":true}]' ;;
             v2.13*) [[ "$RANCHER_VERSION_INPUT" != *-alpha* && "$RANCHER_VERSION_INPUT" != *-rc* && "$RANCHER_VERSION_INPUT" != *-head* ]] && versions='[{"version":"13","prime":true}]' ;;
@@ -278,10 +274,10 @@ jobs:
             standalone:
               chartVersion: "${{ env.RANCHER_CHART_VERSION }}"
               k3sVersion: "${{ fromJSON(env[format('HB_K3S_VERSION_2_{0}', matrix.version)]).value }}${{ fromJSON(env.HB_K3S_VERSION_SUFFIX).value }}"
-              rancherChartRepository: "${{ matrix.version >= '16' && !matrix.prime && '<HB_COMMUNITY_HELM_CHART_URL>' || '<HB_PRIME_HELM_CHART_URL>' }}"
+              rancherChartRepository: "${{ '<HB_PRIME_HELM_CHART_URL>' }}"
               rancherAgentImage: "${{ matrix.prime && '<HB_RELEASED_RANCHER_AGENT_IMAGE>' || '' }}"
               rancherHostname: "${{ env.HOSTNAME_PREFIX }}.<HB_AWS_ROUTE_53_ZONE>"
-              rancherImage: "${{ matrix.version >= '16' && !matrix.prime && '<HB_RANCHER_SERVER_IMAGE>' || matrix.version == '16' && matrix.prime && '<HB_PRIME_HEAD_RANCHER_SERVER_IMAGE>' || '<HB_PRIME_RANCHER_IMAGE>' }}"
+              rancherImage: "${{ matrix.version >= '16' && matrix.prime && '<HB_PRIME_HEAD_RANCHER_SERVER_IMAGE>' || '<HB_PRIME_RANCHER_IMAGE>' }}"
               rancherTagVersion: "${{ env.RANCHER_VERSION }}"
               registryPassword: "${{ env.DOCKERHUB_PASSWORD }}"
               registryUsername: "${{ env.DOCKERHUB_USERNAME }}"
