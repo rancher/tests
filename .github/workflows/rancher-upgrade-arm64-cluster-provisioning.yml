@@ -226,6 +226,13 @@ jobs:
       - name: Uniquify hostname prefix
         uses: ./.github/actions/uniquify-hostname
 
+      - name: Generate resource tags
+        uses: ./.github/actions/generate-resource-tags
+        with:
+          extra-tags: |
+            Owner=Hostbusters
+            Purpose=Regression
+
       - name: Set upgraded Rancher version
         uses: ./.github/actions/set-env-var
         with:
@@ -277,6 +284,7 @@ jobs:
             privateCertKeyPath: "${{ steps.setup-certs.outputs.private-cert-key-tfp-path }}"
             resourcePrefix: "${{ env.HOSTNAME_PREFIX }}"
             awsConfig:
+              tags: ${{ env.RESOURCE_TAGS }}
               ami: "<HB_ARM64_AMI>"
               awsInstanceType: "<HB_ARM64_INSTANCE_TYPE>"
               windowsKeyName: "${{ steps.setup-ssh-keys.outputs.windows-ssh-private-key-name }}"
@@ -306,6 +314,7 @@ jobs:
               upgradedRancherTagVersion: "${{ env.UPGRADED_RANCHER_VERSION }}"
 
           awsMachineConfigs:
+            tags: ${{ env.RESOURCE_TAGS }}
             awsMachineConfig:
             - ami: "<HB_ARM64_AMI>"
               instanceType: "<HB_ARM64_INSTANCE_TYPE>"
@@ -327,6 +336,7 @@ jobs:
                     insecureSkipVerify: true
 
           awsEC2Configs:
+            tags: ${{ env.RESOURCE_TAGS }}
             awsSecretAccessKey: "$AWS_SECRET_KEY"
             awsAccessKeyID: "$AWS_ACCESS_KEY"
             awsEC2Config:
@@ -396,25 +406,11 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
           role-duration-seconds: 21600
 
-      - name: AWS Custodian Infrastructure Cleanup
+      - name: AWS Cleanup
         if: always() && env.CLEANUP_ENABLED == 'true'
         uses: ./.github/actions/aws-cleanup
         with:
-          prefix: "${{ env.HOSTNAME_PREFIX }}"
-          region: "${{ fromJSON(env.HB_AWS_REGION).value }}"
-
-      - name: AWS Custodian Downstream Cleanup - Node driver
-        if: always() && env.CLEANUP_ENABLED == 'true'
-        uses: ./.github/actions/aws-cleanup
-        with:
-          prefix: "auto-${{ env.HOSTNAME_PREFIX }}"
-          region: "${{ fromJSON(env.HB_AWS_REGION).value }}"
-
-      - name: AWS Custodian Downstream Cleanup - Custom
-        if: always() && env.CLEANUP_ENABLED == 'true'
-        uses: ./.github/actions/aws-cleanup
-        with:
-          prefix: "rancher-validation${{ env.HOSTNAME_PREFIX }}"
+          tag-value: "${{ env.RESOURCE_TAG_RUN }}"
           region: "${{ fromJSON(env.HB_AWS_REGION).value }}"
 
       - name: Revoke Runner IP

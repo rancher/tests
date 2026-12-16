@@ -215,6 +215,13 @@ jobs:
       - name: Uniquify hostname prefix
         uses: ./.github/actions/uniquify-hostname
 
+      - name: Generate resource tags
+        uses: ./.github/actions/generate-resource-tags
+        with:
+          extra-tags: |
+            Owner=Hostbusters
+            Purpose=Regression
+
       - name: Set Rancher version
         uses: ./.github/actions/set-env-var
         with:
@@ -253,6 +260,8 @@ jobs:
             defaultRegion: "${{ fromJSON(env.HB_AWS_REGION).value }}"
 
           terraform:
+            awsConfig:
+              tags: ${{ env.RESOURCE_TAGS }}
             localCluster: "${{ env.LOCAL_CLUSTER_TYPE }}"
             privateKeyPath: "${{ steps.setup-ssh-keys.outputs.ssh-private-key-path }}"
             windowsPrivateKeyPath: "${{ steps.setup-ssh-keys.outputs.windows-ssh-private-key-path }}"
@@ -273,6 +282,9 @@ jobs:
 
           flags:
             desiredFlags: "NoMCM"
+          awsEC2Configs:
+            tags: ${{ env.RESOURCE_TAGS }}
+
           EOF
 
       - name: Export CATTLE_TEST_CONFIG
@@ -312,11 +324,11 @@ jobs:
           aws-region: ${{ fromJSON(env.HB_AWS_REGION).value }}
           role-duration-seconds: 21600
 
-      - name: AWS Custodian Infrastructure Cleanup
+      - name: AWS Cleanup
         if: always() && env.CLEANUP_ENABLED == 'true'
         uses: ./.github/actions/aws-cleanup
         with:
-          prefix: "${{ env.HOSTNAME_PREFIX }}"
+          tag-value: "${{ env.RESOURCE_TAG_RUN }}"
           region: "${{ fromJSON(env.HB_AWS_REGION).value }}"
 
       - name: Revoke Runner IP

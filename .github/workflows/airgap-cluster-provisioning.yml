@@ -224,6 +224,13 @@ jobs:
       - name: Uniquify hostname prefix
         uses: ./.github/actions/uniquify-hostname
 
+      - name: Generate resource tags
+        uses: ./.github/actions/generate-resource-tags
+        with:
+          extra-tags: |
+            Owner=Hostbusters
+            Purpose=Regression
+
       - name: Set Rancher version
         uses: ./.github/actions/set-env-var
         with:
@@ -282,6 +289,7 @@ jobs:
             privateRegistries:
               url: ""
             awsConfig:
+              tags: ${{ env.RESOURCE_TAGS }}
               windowsAWSUser: "<HB_AWS_WINDOWS_USER>"
               windows2022AMI: "<HB_WINDOWS_2022_AMI>"
               windowsInstanceType: "<HB_AWS_WINDOWS_INSTANCE_TYPE>"
@@ -316,6 +324,7 @@ jobs:
             pathToRepo: "<HB_PATH_TO_TESTS_REPO>"
 
           awsEC2Configs:
+            tags: ${{ env.RESOURCE_TAGS }}
             region: "<HB_AWS_REGION>"
             awsSecretAccessKey: "$AWS_SECRET_KEY"
             awsAccessKeyID: "$AWS_ACCESS_KEY"
@@ -410,25 +419,11 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
           role-duration-seconds: 21600
 
-      - name: AWS Custodian Infrastructure Cleanup
+      - name: AWS Cleanup
         if: always() && env.CLEANUP_ENABLED == 'true'
         uses: ./.github/actions/aws-cleanup
         with:
-          prefix: "${{ env.HOSTNAME_PREFIX }}"
-          region: "${{ vars.AWS_REGION }}"
-
-      - name: AWS Custodian Downstream Cleanup - Node driver
-        if: always() && env.CLEANUP_ENABLED == 'true'
-        uses: ./.github/actions/aws-cleanup
-        with:
-          prefix: "auto-${{ env.HOSTNAME_PREFIX }}"
-          region: "${{ vars.AWS_REGION }}"
-
-      - name: AWS Custodian Downstream Cleanup - Custom
-        if: always() && env.CLEANUP_ENABLED == 'true'
-        uses: ./.github/actions/aws-cleanup
-        with:
-          prefix: "rancher-validation${{ env.HOSTNAME_PREFIX }}"
+          tag-value: "${{ env.RESOURCE_TAG_RUN }}"
           region: "${{ vars.AWS_REGION }}"
 
       - name: Revoke Runner IP

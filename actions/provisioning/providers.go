@@ -44,6 +44,7 @@ type CloudCredFunc func(rancherClient *rancher.Client, credentials cloudcredenti
 type LoadMachineConfigFunc func(cattleConfig map[string]any) machinepools.MachineConfigs
 type LoadCredentialConfigFunc func(cattleConfig map[string]any) (cloudcredentials.CloudCredential, error)
 type MachinePoolFunc func(machineConfig machinepools.MachineConfigs, generatedPoolName, namespace string) []unstructured.Unstructured
+
 type MachineRolesFunc func(machineConfig machinepools.MachineConfigs) []machinepools.Roles
 type OSNamesFunc func(client *rancher.Client, cloudCredential cloudcredentials.CloudCredential, machineConfigs machinepools.MachineConfigs) ([]string, error)
 type ImagePackerConfigFunc func(credential cloudcredentials.CloudCredential, job images.Job) (images.PackerConfig, error)

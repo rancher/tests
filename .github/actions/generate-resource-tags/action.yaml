@@ -1,0 +1,51 @@
+---
+name: "Generate resource tags"
+description: >-
+  Generates the AWS tags applied to every resource a job creates, and exports them as RESOURCE_TAGS (a JSON map) for the cattle config.
+  Scheduled runs get Purpose=Recurring Run and manual runs get TriggeredBy=<user>. The gha-run tag is random per job, so it is never shared between matrix legs, release lines, or workflows. The aws-cleanup action deletes
+  resources by that tag.
+inputs:
+  extra-tags:
+    description: "Additional tags, one key=value per line"
+    required: false
+    default: ""
+outputs:
+  run-tag:
+    description: "Value of the gha-run tag"
+    value: ${{ steps.generate.outputs.run-tag }}
+runs:
+  using: "composite"
+  steps:
+    - id: generate
+      shell: bash
+      env:
+        EXTRA_TAGS: ${{ inputs.extra-tags }}
+        WORKFLOW_NAME: ${{ github.workflow }}
+        EVENT_NAME: ${{ github.event_name }}
+        ACTOR: ${{ github.triggering_actor }}
+      run: |
+        sanitize() { printf '%s' "$1" | tr -c 'A-Za-z0-9 _.:/=+@-' '-' | cut -c1-256; }
+
+        RUN_TAG="$(head /dev/urandom | tr -dc a-z0-9 | head -c16)"
+
+        TAGS="$(jq -cn \
+          --arg run "$RUN_TAG" \
+          --arg workflow "$(sanitize "$WORKFLOW_NAME")" \
+          '{"gha-run": $run, "GithubWorkflow": $workflow}')"
+
+        while IFS='=' read -r key value; do
+          [ -z "$key" ] && continue
+          TAGS="$(jq -c --arg k "$(sanitize "$key")" --arg v "$(sanitize "$value")" '. + {($k): $v}' <<< "$TAGS")"
+        done <<< "$EXTRA_TAGS"
+
+        # Scheduled runs are recurring, so they override any Purpose that was passed in. Manual runs record who started them, unless it was
+        # another workflow dispatching with the workflow token, where the actor is only a bot.
+        if [ "$EVENT_NAME" = "schedule" ]; then
+          TAGS="$(jq -c '. + {"Purpose": "Recurring Run"}' <<< "$TAGS")"
+        elif [ "$EVENT_NAME" = "workflow_dispatch" ] && [[ "$ACTOR" != *"[bot]" ]]; then
+          TAGS="$(jq -c --arg v "$(sanitize "$ACTOR")" '. + {"TriggeredBy": $v}' <<< "$TAGS")"
+        fi
+
+        echo "run-tag=${RUN_TAG}" >> "$GITHUB_OUTPUT"
+        echo "RESOURCE_TAG_RUN=${RUN_TAG}" >> "$GITHUB_ENV"
+        echo "RESOURCE_TAGS=${TAGS}" >> "$GITHUB_ENV"

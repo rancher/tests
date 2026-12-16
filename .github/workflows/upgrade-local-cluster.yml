@@ -220,6 +220,13 @@ jobs:
       - name: Uniquify hostname prefix
         uses: ./.github/actions/uniquify-hostname
 
+      - name: Generate resource tags
+        uses: ./.github/actions/generate-resource-tags
+        with:
+          extra-tags: |
+            Owner=Hostbusters
+            Purpose=Regression
+
       - name: Set upgraded Rancher version
         uses: ./.github/actions/set-env-var
         with:
@@ -273,6 +280,7 @@ jobs:
               awsAccessKey: "$AWS_ACCESS_KEY"
               awsSecretKey: "$AWS_SECRET_KEY"
             awsConfig:
+              tags: ${{ env.RESOURCE_TAGS }}
               ami: "${{ secrets.AWS_AMI }}"
               awsKeyName: "${{ secrets.SSH_PRIVATE_KEY_NAME }}"
               awsInstanceType: "${{ vars.AWS_INSTANCE_TYPE }}"
@@ -317,6 +325,9 @@ jobs:
           terratest:
             pathToRepo: "${{ secrets.PATH_TO_REPO }}"
             standaloneLogging: ${{ vars.TERRAFORM_LOGGING }}
+          awsEC2Configs:
+            tags: ${{ env.RESOURCE_TAGS }}
+
           EOF
 
       - name: Export CATTLE_TEST_CONFIG
@@ -357,11 +368,11 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
           role-duration-seconds: 21600
 
-      - name: AWS Custodian Infrastructure Cleanup
+      - name: AWS Cleanup
         if: always() && env.CLEANUP_ENABLED == 'true'
         uses: ./.github/actions/aws-cleanup
         with:
-          prefix: "${{ env.HOSTNAME_PREFIX }}"
+          tag-value: "${{ env.RESOURCE_TAG_RUN }}"
           region: "${{ vars.AWS_REGION }}"
 
       - name: Revoke Runner IP

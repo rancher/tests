@@ -1,7 +1,10 @@
 package machinepools
 
 import (
+	"fmt"
 	"slices"
+	"sort"
+	"strings"
 
 	"github.com/rancher/shepherd/clients/rancher"
 	"github.com/rancher/shepherd/extensions/cloudcredentials"
@@ -19,6 +22,7 @@ const (
 type AWSMachineConfigs struct {
 	AWSMachineConfig []AWSMachineConfig `json:"awsMachineConfig" yaml:"awsMachineConfig"`
 	Region           string             `json:"region" yaml:"region"`
+	Tags             map[string]string  `json:"tags,omitempty" yaml:"tags,omitempty"`
 }
 
 // AWSMachineConfig is configuration needed to create an rke-machine-config.cattle.io.amazonec2config
@@ -85,6 +89,8 @@ func NewAWSMachineConfig(machineConfigs MachineConfigs, generatedPoolName, names
 		machineConfig.Object["vpcId"] = awsMachineConfig.VPCID
 		machineConfig.Object["zone"] = awsMachineConfig.Zone
 
+		setAWSTags(&machineConfig, machineConfigs.AmazonEC2MachineConfigs.Tags)
+
 		multiConfig = append(multiConfig, machineConfig)
 	}
 
@@ -117,4 +123,30 @@ func GetAWSOSNames(client *rancher.Client, cloudCredential cloudcredentials.Clou
 	}
 
 	return osNames, nil
+}
+
+// setAWSTags adds the given tags to an rke-machine-config.cattle.io.amazonec2config. The machine driver expects the tags as a
+// comma separated list of alternating keys and values.
+func setAWSTags(machineConfig *unstructured.Unstructured, tags map[string]string) {
+	if len(tags) == 0 {
+		return
+	}
+
+	keys := make([]string, 0, len(tags))
+	for key := range tags {
+		keys = append(keys, key)
+	}
+
+	sort.Strings(keys)
+
+	var pairs []string
+	if existing, ok := machineConfig.Object["tags"].(string); ok && existing != "" {
+		pairs = append(pairs, existing)
+	}
+
+	for _, key := range keys {
+		pairs = append(pairs, fmt.Sprintf("%s,%s", key, tags[key]))
+	}
+
+	machineConfig.Object["tags"] = strings.Join(pairs, ",")
 }

@@ -1,11 +1,15 @@
 ---
 name: "AWS Resource Cleanup"
-description: "Delete AWS resources that begin with a given prefix"
+description: "Delete the AWS resources carrying a given tag (see the generate-resource-tags action)"
 
 inputs:
-  prefix:
-    description: "Resource prefix to target and delete"
+  tag-value:
+    description: "Value of the run tag; every resource tagged with it is deleted"
     required: true
+  tag-key:
+    description: "Key of the run tag"
+    required: false
+    default: "gha-run"
   region:
     description: "AWS region"
     required: true
@@ -13,10 +17,12 @@ inputs:
 runs:
   using: "composite"
   steps:
-    - name: Custodian cleanup
+    - name: Tag based cleanup
       shell: bash
+      env:
+        TAG_KEY: ${{ inputs.tag-key }}
+        TAG_VALUE: ${{ inputs.tag-value }}
+        AWS_REGION: ${{ inputs.region }}
       run: |
         chmod +x "${{ github.action_path }}/cleanup.sh"
-        PREFIX="${{ inputs.prefix }}" \
-        AWS_REGION="${{ inputs.region }}" \
         "${{ github.action_path }}/cleanup.sh"

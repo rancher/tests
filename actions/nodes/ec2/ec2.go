@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/aws/aws-sdk-go/aws"
@@ -96,6 +97,8 @@ func CreateNodes(client *rancher.Client, rolesPerPool []string, quantityPerPool 
 				},
 			},
 		}
+
+		addResourceTags(runInstancesInput, ec2Configs.Tags)
 
 		reservation, err := ec2Client.SVC.RunInstances(runInstancesInput)
 		if err != nil {
@@ -251,6 +254,8 @@ func CreateAirgappedNodes(client *rancher.Client, rolesPerPool []string, quantit
 				},
 			},
 		}
+
+		addResourceTags(runInstancesInput, ec2Configs.Tags)
 
 		reservation, err := ec2Client.SVC.RunInstances(runInstancesInput)
 		if err != nil {
@@ -409,4 +414,34 @@ func RebootNode(client *rancher.Client, node nodes.Node, provisioningClusterID, 
 	}
 
 	return nil
+}
+
+// addResourceTags tags the instances, their volumes, and their network interfaces with the given tags.
+func addResourceTags(input *ec2.RunInstancesInput, tags map[string]string) {
+	if len(tags) == 0 {
+		return
+	}
+
+	keys := make([]string, 0, len(tags))
+	for key := range tags {
+		keys = append(keys, key)
+	}
+
+	sort.Strings(keys)
+
+	ec2Tags := make([]*ec2.Tag, 0, len(keys))
+	for _, key := range keys {
+		ec2Tags = append(ec2Tags, &ec2.Tag{Key: aws.String(key), Value: aws.String(tags[key])})
+	}
+
+	for _, spec := range input.TagSpecifications {
+		if aws.StringValue(spec.ResourceType) == ec2.ResourceTypeInstance {
+			spec.Tags = append(spec.Tags, ec2Tags...)
+		}
+	}
+
+	input.TagSpecifications = append(input.TagSpecifications,
+		&ec2.TagSpecification{ResourceType: aws.String(ec2.ResourceTypeVolume), Tags: ec2Tags},
+		&ec2.TagSpecification{ResourceType: aws.String(ec2.ResourceTypeNetworkInterface), Tags: ec2Tags},
+	)
 }

@@ -226,6 +226,13 @@ jobs:
       - name: Uniquify hostname prefix
         uses: ./.github/actions/uniquify-hostname
 
+      - name: Generate resource tags
+        uses: ./.github/actions/generate-resource-tags
+        with:
+          extra-tags: |
+            Owner=Hostbusters
+            Purpose=Regression
+
       - name: Set upgraded Rancher version
         uses: ./.github/actions/set-env-var
         with:
@@ -280,6 +287,7 @@ jobs:
             proxy:
               proxyBastion: ""
             awsConfig:
+              tags: ${{ env.RESOURCE_TAGS }}
               windowsKeyName: "${{ steps.setup-ssh-keys.outputs.windows-ssh-private-key-name }}"
             standalone:
               chartVersion: "${{ fromJSON(env[format('HB_RELEASED_RANCHER_CHART_VERSION_2_{0}', matrix.version)]).value }}"
@@ -314,6 +322,9 @@ jobs:
 
           sshPath:
             sshPath: "${{ github.workspace }}/.ssh"
+          awsEC2Configs:
+            tags: ${{ env.RESOURCE_TAGS }}
+
           EOF
 
       - name: Export CATTLE_TEST_CONFIG
@@ -374,25 +385,11 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
           role-duration-seconds: 21600
 
-      - name: AWS Custodian Infrastructure Cleanup
+      - name: AWS Cleanup
         if: always() && env.CLEANUP_ENABLED == 'true'
         uses: ./.github/actions/aws-cleanup
         with:
-          prefix: "${{ env.HOSTNAME_PREFIX }}"
-          region: "${{ fromJSON(env.HB_AWS_REGION).value }}"
-
-      - name: AWS Custodian Downstream Cleanup - Node driver
-        if: always() && env.CLEANUP_ENABLED == 'true'
-        uses: ./.github/actions/aws-cleanup
-        with:
-          prefix: "auto-${{ env.HOSTNAME_PREFIX }}"
-          region: "${{ fromJSON(env.HB_AWS_REGION).value }}"
-
-      - name: AWS Custodian Downstream Cleanup - Custom
-        if: always() && env.CLEANUP_ENABLED == 'true'
-        uses: ./.github/actions/aws-cleanup
-        with:
-          prefix: "rancher-validation${{ env.HOSTNAME_PREFIX }}"
+          tag-value: "${{ env.RESOURCE_TAG_RUN }}"
           region: "${{ fromJSON(env.HB_AWS_REGION).value }}"
 
       - name: Revoke Runner IP
