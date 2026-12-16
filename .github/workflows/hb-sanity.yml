@@ -71,8 +71,7 @@ jobs:
             v2.14-head*) versions='[{"version":"14","channel":"prime-head","prime":true,"environment":"prime-head"}]' ;;
             v2.13-head*) versions='[{"version":"13","channel":"prime-head","prime":true,"environment":"prime-head"}]' ;;
             v2.12-head*) versions='[{"version":"12","channel":"prime-head","prime":true,"environment":"prime-head"}]' ;;
-            # v2.16*-rc*) versions='[{"version":"16","channel":"head","prime":false,"environment":"head"},{"version":"16","channel":"staging-latest","prime":true,"environment":"staging-latest"}]' ;;
-            v2.16*-rc*) versions='[{"version":"16","channel":"head","prime":false,"environment":"head"}]' ;;
+            v2.16*-rc*) versions='[{"version":"16","channel":"staging-latest","prime":true,"environment":"staging-latest"}]' ;;
             v2.15*-rc*) versions='[{"version":"15","channel":"staging-latest","prime":true,"environment":"staging-latest"}]' ;;
             v2.14*-rc*) versions='[{"version":"14","channel":"staging-latest","prime":true,"environment":"staging-latest"}]' ;;
             v2.13*-rc*) versions='[{"version":"13","channel":"staging-latest","prime":true,"environment":"staging-latest"}]' ;;
@@ -306,7 +305,7 @@ jobs:
               ${{ matrix.prime && format('rancherAgentImage: "{0}"', secrets.RANCHER_AGENT_IMAGE) || '' }}
               rancherChartRepository: "${{ matrix.channel == 'prime-head' && '<HB_PRIME_HEAD_HELM_CHART_URL>' || env.RANCHER_HELM_CHART_URL }}"
               rancherHostname: "${{ env.HOSTNAME_PREFIX }}.<HB_AWS_ROUTE_53_ZONE>"
-              rancherImage: "${{ matrix.version >= '16' && matrix.channel == 'prime-head' && '<HB_PRIME_HEAD_RANCHER_SERVER_IMAGE>' || matrix.version >= '16' && matrix.channel == 'head' && '<HB_RANCHER_SERVER_IMAGE>' || secrets.RANCHER_IMAGE }}"
+              rancherImage: "${{ matrix.version >= '16' && matrix.channel == 'prime-head' && '<HB_PRIME_HEAD_RANCHER_SERVER_IMAGE>' || secrets.RANCHER_IMAGE }}"
               rancherTagVersion: "${{ env.RANCHER_VERSION }}"
               registryPassword: "${{ env.DOCKERHUB_PASSWORD }}"
               registryUsername: "${{ env.DOCKERHUB_USERNAME }}"

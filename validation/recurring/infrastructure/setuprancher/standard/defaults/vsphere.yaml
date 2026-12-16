@@ -1,0 +1,75 @@
+rancher:
+  host: "<required>.<HB_VSPHERE_DNS_DOMAIN>"
+  adminPassword: "<HB_RANCHER_ADMIN_PASSWORD>"
+  insecure: true
+  cleanup: true
+
+terraform:
+  provider: "vsphere"
+  downstreamClusterProvider: "vsphere"
+  resourcePrefix: "<HB_HOSTNAME_PREFIX>"
+  localCluster: "rke2"
+  cni: "<HB_CNI>"
+  defaultClusterRoleForProjectMembers: "<HB_CLUSTER_ROLE_FOR_PROJECT_MEMBERS>"
+  privateKeyPath: "<HB_TFP_SSH_PRIVATE_KEY_PATH>"
+
+  vsphereCredentials:
+    username: "<HB_VSPHERE_USERNAME>"
+    password: "<HB_VSPHERE_PASSWORD>"
+    vcenter: "<HB_VSPHERE_VCENTER>"
+
+  vsphereConfig:
+    cloneFrom: "<HB_VSPHERE_CLONE_FROM>"
+    cpuCount: "<HB_VSPHERE_CPU_COUNT>"
+    datacenter: "<HB_VSPHERE_DATACENTER>"
+    datastore: "<HB_VSPHERE_DATASTORE>"
+    datastoreCluster: ""
+    diskSize: "<HB_VSPHERE_DISK_SIZE>"
+    firmware: efi
+    folder: "<HB_VSPHERE_FOLDER>"
+    guestID: "<HB_VSPHERE_GUEST_ID>"
+    hostSystem: "<HB_VSPHERE_HOST_SYSTEM>"
+    memorySize: "<HB_VSPHERE_MEMORY_SIZE>"
+    pool: "<HB_VSPHERE_POOL>"
+    standaloneNetwork: "<HB_VSPHERE_STANDALONE_NETWORK>"
+    vsphereUser: "<HB_VSPHERE_SSH_USER>"
+
+  rancherConfig:
+    vsphereConfig:
+      cloneFrom: "<HB_VSPHERE_CLONE_FROM>"
+      cpuCount: "<HB_VSPHERE_CPU_COUNT>"
+      datacenter: "<HB_VSPHERE_DATACENTER>"
+      datastore: "<HB_VSPHERE_DATASTORE>"
+      datastoreCluster: ""
+      diskSize: "<HB_VSPHERE_DISK_SIZE>"
+      firmware: efi
+      folder: "<HB_VSPHERE_FOLDER>"
+      guestID: "<HB_VSPHERE_GUEST_ID>"
+      hostSystem: "<HB_VSPHERE_HOST_SYSTEM>"
+      memorySize: "<HB_VSPHERE_MEMORY_SIZE>"
+      pool: "<HB_VSPHERE_POOL>"
+      standaloneNetwork: "<HB_VSPHERE_STANDALONE_NETWORK>"
+      vsphereUser: "<HB_VSPHERE_SSH_USER>"
+
+  standalone:
+    bootstrapPassword: "<HB_RANCHER_ADMIN_PASSWORD>"
+    certManagerVersion: "<HB_CERT_MANAGER_VERSION>"
+    chartVersion: "<required>"
+    osUser: "<HB_VSPHERE_OS_USER>"
+    osGroup: "<HB_VSPHERE_OS_GROUP>"
+    rancherTagVersion: "<required>"
+    rancherChartRepository: "<HB_PRIME_HEAD_HELM_CHART_URL>"
+    repo: "<HB_PRIME_HEAD_REPO>"
+    rancherImage: "<HB_PRIME_HEAD_RANCHER_IMAGE>"
+    rancherHostname: "<HB_RANCHER_HOSTNAME>"
+    registryPassword: "<HB_DOCKERHUB_PASSWORD>"
+    registryUsername: "<HB_DOCKERHUB_USERNAME>"
+    rke2Version: "<HB_RKE2_VERSION>"
+
+terratest:
+  pathToRepo: "<HB_PATH_TO_TFP_REPO>"
+  standaloneLogging: false
+  tfLogging: false
+
+logging:
+  level: "<HB_LOGGING_LEVEL>"

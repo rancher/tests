@@ -1,4 +1,4 @@
-//go:build (validation || windows || infra.rke2k3s || cluster.any || stress) && !infra.any && !infra.aks && !infra.eks && !infra.gke && !sanity && !extended
+//go:build (validation || wins || infra.rke2k3s || cluster.any || stress) && !infra.any && !infra.aks && !infra.eks && !infra.gke && !sanity && !extended
 
 package rke2
 

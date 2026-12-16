@@ -18,7 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestScalingNodePools(t *testing.T) {
+func TestScalingMachinePools(t *testing.T) {
 	t.Parallel()
 
 	s := nodescaling.Setup(t, defaults.RKE2)

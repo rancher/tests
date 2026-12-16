@@ -71,8 +71,7 @@ jobs:
             v2.14-head*) versions='[{"version":"14","channel":"prime-head","prime":true,"environment":"upgrade-prime-prime-head"}]' ;;
             v2.13-head*) versions='[{"version":"13","channel":"prime-head","prime":true,"environment":"upgrade-prime-prime-head"}]' ;;
             v2.12-head*) versions='[{"version":"12","channel":"prime-head","prime":true,"environment":"upgrade-prime-prime-head"}]' ;;
-            # v2.16*-rc*) versions='[{"version":"16","channel":"community-head","prime":false,"environment":"upgrade-community-head"},{"version":"16","channel":"prime-staging","prime":true,"environment":"upgrade-prime-staging"}]' ;;
-            v2.16*-rc*) versions='[{"version":"16","channel":"community-head","prime":false,"environment":"upgrade-community-head"}]' ;;
+            v2.16*-rc*) versions='[{"version":"16","channel":"prime-staging","prime":true,"environment":"upgrade-prime-staging"}]' ;;
             v2.15*-rc*) versions='[{"version":"15","channel":"prime-staging","prime":true,"environment":"upgrade-prime-staging"}]' ;;
             v2.14*-rc*) versions='[{"version":"14","channel":"prime-staging","prime":true,"environment":"upgrade-prime-staging"}]' ;;
             v2.13*-rc*) versions='[{"version":"13","channel":"prime-staging","prime":true,"environment":"upgrade-prime-staging"}]' ;;
@@ -321,7 +320,7 @@ jobs:
               ${{ matrix.prime && format('upgradedRancherAgentImage: "{0}"', secrets.UPGRADED_RANCHER_AGENT_IMAGE) || '' }}
               upgradedRancherChartRepository: "${{ matrix.channel == 'prime-head' && '<HB_PRIME_HEAD_HELM_CHART_URL>' || env.UPGRADED_RANCHER_HELM_CHART_URL }}"
               upgradedRancherChartVersion: "${{ env.UPGRADED_RANCHER_CHART_VERSION }}"
-              upgradedRancherImage: "${{ matrix.version >= '16' && matrix.channel == 'prime-head' && '<HB_PRIME_HEAD_RANCHER_SERVER_IMAGE>' || matrix.version >= '16' && matrix.channel == 'community-head' && '<HB_RANCHER_SERVER_IMAGE>' || secrets.UPGRADED_RANCHER_IMAGE }}"
+              upgradedRancherImage: "${{ matrix.version >= '16' && matrix.channel == 'prime-head' && '<HB_PRIME_HEAD_RANCHER_SERVER_IMAGE>' || secrets.UPGRADED_RANCHER_IMAGE }}"
               upgradedRancherRepo: "${{ matrix.channel == 'prime-head' && secrets.UPGRADED_RANCHER_REPO || env.UPGRADED_RANCHER_REPO }}"
               upgradedRancherTagVersion: "${{ env.UPGRADED_RANCHER_VERSION }}"
 
