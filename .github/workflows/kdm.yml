@@ -73,19 +73,15 @@ jobs:
         shell: bash
         run: |
           if [[ "$RUN_ALL_VERSIONS" == "true" ]]; then
-            versions='["16", "15", "14", "13"]'
+            versions='["16", "15", "14"]'
           else
             case "$RANCHER_VERSION_INPUT" in
-              v2.16-head)
-                versions='["16"]'
-                ;;
-              v2.16*|v2.15*|v2.14*|v2.13*)
+              v2.16*|v2.15*|v2.14*)
                 if [[ "$RANCHER_VERSION_INPUT" != *-alpha* && "$RANCHER_VERSION_INPUT" != *-rc* ]]; then
                   case "$RANCHER_VERSION_INPUT" in
                     v2.16*) versions='["16"]' ;;
                     v2.15*) versions='["15"]' ;;
                     v2.14*) versions='["14"]' ;;
-                    v2.13*) versions='["13"]' ;;
                   esac
                 else
                   versions='[]'
@@ -103,7 +99,7 @@ jobs:
       matrix: ${{ fromJSON(needs.prepare-matrix.outputs.matrix) }}
     name: ${{ format('v2.{0}', matrix.version) }}
     runs-on: ubuntu-latest
-    environment: ${{ matrix.version == '16' && 'latest' || 'prime' }}
+    environment: prime
     env:
       RANCHER2_PROVIDER_VERSION: "${{ vars[format('RANCHER2_PROVIDER_VERSION_2_{0}', matrix.version)] }}"
       HOSTNAME_PREFIX: "kdm-${{ matrix.version }}"
@@ -155,29 +151,22 @@ jobs:
             HB_AWS_REGION, HB_AWS_REGION
             HB_TERRAFORM_VERSION, HB_TERRAFORM_VERSION
             HB_RANCHER_ADMIN_PASSWORD, HB_RANCHER_ADMIN_PASSWORD
-            HB_RELEASED_COMMUNITY_RANCHER_VERSION_2_16, HB_RELEASED_COMMUNITY_RANCHER_VERSION_2_16
             HB_RELEASED_RANCHER_VERSION_2_16, HB_RELEASED_RANCHER_VERSION_2_16
             HB_RELEASED_RANCHER_VERSION_2_15, HB_RELEASED_RANCHER_VERSION_2_15
             HB_RELEASED_RANCHER_VERSION_2_14, HB_RELEASED_RANCHER_VERSION_2_14
-            HB_RELEASED_RANCHER_VERSION_2_13, HB_RELEASED_RANCHER_VERSION_2_13
-            HB_RELEASED_COMMUNITY_RANCHER_CHART_VERSION_2_16, HB_RELEASED_COMMUNITY_RANCHER_CHART_VERSION_2_16
             HB_RELEASED_RANCHER_CHART_VERSION_2_16, HB_RELEASED_RANCHER_CHART_VERSION_2_16
             HB_RELEASED_RANCHER_CHART_VERSION_2_15, HB_RELEASED_RANCHER_CHART_VERSION_2_15
             HB_RELEASED_RANCHER_CHART_VERSION_2_14, HB_RELEASED_RANCHER_CHART_VERSION_2_14
-            HB_RELEASED_RANCHER_CHART_VERSION_2_13, HB_RELEASED_RANCHER_CHART_VERSION_2_13
             HB_RKE2_VERSION_2_16, HB_RKE2_VERSION_2_16
             HB_K3S_VERSION_2_16, HB_K3S_VERSION_2_16
             HB_RKE2_VERSION_2_15, HB_RKE2_VERSION_2_15
             HB_K3S_VERSION_2_15, HB_K3S_VERSION_2_15
             HB_RKE2_VERSION_2_14, HB_RKE2_VERSION_2_14
             HB_K3S_VERSION_2_14, HB_K3S_VERSION_2_14
-            HB_RKE2_VERSION_2_13, HB_RKE2_VERSION_2_13
-            HB_K3S_VERSION_2_13, HB_K3S_VERSION_2_13
             HB_K3S_VERSION_SUFFIX, HB_K3S_VERSION_SUFFIX
             HB_QASE_RECURRING_TEST_RUN_ID_2_16, HB_QASE_RECURRING_TEST_RUN_ID_2_16
             HB_QASE_RECURRING_TEST_RUN_ID_2_15, HB_QASE_RECURRING_TEST_RUN_ID_2_15
             HB_QASE_RECURRING_TEST_RUN_ID_2_14, HB_QASE_RECURRING_TEST_RUN_ID_2_14
-            HB_QASE_RECURRING_TEST_RUN_ID_2_13, HB_QASE_RECURRING_TEST_RUN_ID_2_13
             HB_QA_PRIVATE_REGISTRY_NAME, HB_QA_PRIVATE_REGISTRY_NAME
             HB_QASE_AUTOMATION_TOKEN, HB_QASE_AUTOMATION_TOKEN
             HB_QASE_PROJECT_ID, HB_QASE_PROJECT_ID
@@ -279,7 +268,7 @@ jobs:
             defaultRegion: "${{ fromJSON(env.HB_AWS_REGION).value }}"
 
           terraform:
-            generateV3Token: ${{ matrix.version == '14' || matrix.version == '13' }}
+            generateV3Token: ${{ matrix.version == '14' }}
             localCluster: "${{ env.LOCAL_CLUSTER_TYPE }}"
             privateKeyPath: "${{ steps.setup-ssh-keys.outputs.ssh-private-key-path }}"
             windowsPrivateKeyPath: "${{ steps.setup-ssh-keys.outputs.windows-ssh-private-key-path }}"
@@ -287,13 +276,13 @@ jobs:
             privateCertKeyPath: "${{ steps.setup-certs.outputs.private-cert-key-tfp-path }}"
             resourcePrefix: "${{ env.HOSTNAME_PREFIX }}"
             standalone:
-              chartVersion: "${{ matrix.version >= '16' && '<HB_RELEASED_COMMUNITY_RANCHER_CHART_VERSION_2_16>' || env.RANCHER_CHART_VERSION }}"
+              chartVersion: "${{ env.RANCHER_CHART_VERSION }}"
               k3sVersion: "${{ fromJSON(env[format('HB_K3S_VERSION_2_{0}', matrix.version)]).value }}${{ fromJSON(env.HB_K3S_VERSION_SUFFIX).value }}"
-              rancherAgentImage: "${{ matrix.version >= '16' && '' || secrets.RANCHER_AGENT_IMAGE }}"
+              rancherAgentImage: "${{ secrets.RANCHER_AGENT_IMAGE }}"
               rancherChartRepository: "${{ secrets.RANCHER_HELM_CHART_URL }}"
               rancherHostname: "${{ env.HOSTNAME_PREFIX }}.<HB_AWS_ROUTE_53_ZONE>"
               rancherImage: "${{ secrets.RANCHER_IMAGE }}"
-              rancherTagVersion: "${{ matrix.version >= '16' && '<HB_RELEASED_COMMUNITY_RANCHER_VERSION_2_16>' || env.RANCHER_VERSION }}"
+              rancherTagVersion: "${{ env.RANCHER_VERSION }}"
               registryPassword: "${{ env.DOCKERHUB_PASSWORD }}"
               registryUsername: "${{ env.DOCKERHUB_USERNAME }}"
               repo: "${{ secrets.RANCHER_REPO }}"
