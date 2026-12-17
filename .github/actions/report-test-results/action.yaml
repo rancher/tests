@@ -1,10 +1,10 @@
 ---
-name: Report Prime Head Results
-description: "Reports prime head release testing results and sends Slack notifications for completed release lines"
+name: Report Test Results
+description: "Reports release testing results and sends Slack notifications for completed release lines"
 
 inputs:
   complete:
-    description: "Whether prime head release testing is complete for this release line"
+    description: "Whether release testing is complete for this release line"
     required: true
   failed_workflows:
     description: "Comma-separated list of workflows that need a re-run"
@@ -16,13 +16,17 @@ inputs:
     description: "S3 bucket for storing notification markers"
     required: true
   rancher-version:
-    description: "Rancher version for this release line (e.g., v2.15-head)"
+    description: "Rancher version for this release line"
     required: true
+  message:
+    description: "Optional Slack message appended after the version. The Slack notification is only sent when a message is given"
+    required: false
+    default: ""
 
 runs:
   using: composite
   steps:
-    - name: Report prime head results
+    - name: Report results
       run: |       
         if [[ "${{ inputs.complete }}" != "true" ]]; then
           echo "Workflows needing re-run:"
@@ -51,14 +55,14 @@ runs:
       shell: bash
 
     - name: Send release testing completion notification
-      if: ${{ inputs.complete == 'true' && steps.check_marker.outputs.skip_slack == 'false' }}
+      if: ${{ inputs.complete == 'true' && inputs.message != '' && steps.check_marker.outputs.skip_slack == 'false' }}
       uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d # v4
       with:
         webhook: ${{ inputs.slack-webhook-url }}
         webhook-type: incoming-webhook
         payload: |
           {
-            "text": "*[rancher/tests]* :alert:\n`${{ env.NOTIFICATION_TAG }}` Release Testing Completed :white_check_mark:"
+            "text": "*[QA Release Testing Notification]* :alert:\n`${{ env.NOTIFICATION_TAG }}` ${{ inputs.message }}"
           }
 
     - name: Write notification marker to S3

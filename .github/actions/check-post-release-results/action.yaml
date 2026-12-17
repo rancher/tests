@@ -1,0 +1,63 @@
+---
+name: Check Post Release Results
+description: "Checks that each post release workflow has a successful run on main for the given Rancher version"
+
+inputs:
+  rancher-version:
+    description: "Rancher release version to check (e.g. v2.16.1)"
+    required: true
+
+outputs:
+  complete:
+    description: "Whether all post release workflows have a successful run for the version"
+    value: ${{ steps.check-results.outputs.complete }}
+  failed_workflows:
+    description: "Comma-separated list of post release workflows that need to be re-run"
+    value: ${{ steps.check-results.outputs.failed_workflows }}
+
+runs:
+  using: composite
+  steps:
+    - id: check-results
+      env:
+        RANCHER_VERSION: ${{ inputs.rancher-version }}
+        GH_TOKEN: ${{ github.token }}
+        REPOSITORY: ${{ github.repository }}
+      run: |
+        if [[ ! "$RANCHER_VERSION" =~ ^v[0-9]+\.[0-9]+\.([0-9]+)$ ]]; then
+          echo "::error::rancher-version must look like v2.1x.x (got '$RANCHER_VERSION')"
+          exit 1
+        fi
+
+        WORKFLOWS=(
+          hb-post-release-sanity.yml
+          hb-post-release-upgrade-sanity.yml
+        )
+
+        # If the Rancher version ends in .0, the prime UI checks are not included in the workflows.
+        if [[ "${BASH_REMATCH[1]}" != "0" ]]; then
+          WORKFLOWS=(post-release-prime.yml "${WORKFLOWS[@]}")
+        fi
+
+        ALL_PASSED=true
+        FAILED=""
+
+        for workflow in "${WORKFLOWS[@]}"; do
+          # Each workflow's run-name ends with " - <rancher_version>"
+          SUCCESS=$(gh api --method GET "repos/${REPOSITORY}/actions/workflows/${workflow}/runs" \
+            --paginate -f branch=main -f status=success -f per_page=100 \
+            --jq ".workflow_runs[] | select(.head_branch==\"main\" and (.display_title | endswith(\" - ${RANCHER_VERSION}\"))) | .id" \
+            | head -n 1)
+
+          if [[ -n "$SUCCESS" ]]; then
+            echo "  - $workflow has a successful run for ${RANCHER_VERSION} (run ${SUCCESS})"
+          else
+            echo "  - $workflow has no successful run for ${RANCHER_VERSION}, needs to re-run..."
+            ALL_PASSED=false
+            FAILED="${FAILED}${workflow},"
+          fi
+        done
+
+        echo "complete=${ALL_PASSED}" >> "$GITHUB_OUTPUT"
+        echo "failed_workflows=${FAILED%,}" >> "$GITHUB_OUTPUT"
+      shell: bash

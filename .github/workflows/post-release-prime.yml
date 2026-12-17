@@ -1,5 +1,6 @@
 ---
 name: Post Release Prime UI Checks
+run-name: "Post Release Prime UI Checks - ${{ github.event.inputs.rancher_version }}"
 
 on:
   workflow_dispatch:
