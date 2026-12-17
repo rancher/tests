@@ -1,5 +1,6 @@
 ---
 name: Hostbusters Post Release Upgrade Sanity
+run-name: "Hostbusters Post Release Upgrade Sanity - ${{ github.event.inputs.rancher_version }}"
 
 on:
   workflow_dispatch:

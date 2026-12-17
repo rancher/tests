@@ -1,0 +1,107 @@
+---
+name: Post Release Results
+
+on:
+  workflow_dispatch:
+    inputs:
+      rancher_version:
+        description: "Rancher release version to check (e.g. v2.16.1)"
+        required: true
+        type: string
+  workflow_run:
+    workflows:
+      - "Post Release Prime UI Checks"
+      - "Hostbusters Post Release Sanity"
+      - "Hostbusters Post Release Upgrade Sanity"
+    types: [completed]
+    branches: [main]
+
+permissions:
+  id-token: write
+  contents: read
+  actions: write
+
+jobs:
+  check-post-release-results:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    outputs:
+      valid: ${{ steps.set-version.outputs.valid }}
+      rancher_version: ${{ steps.set-version.outputs.rancher_version }}
+      chart_version: ${{ steps.set-version.outputs.chart_version }}
+      complete: ${{ steps.check-results.outputs.complete }}
+      failed_workflows: ${{ steps.check-results.outputs.failed_workflows }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set Rancher version
+        id: set-version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ github.event.inputs.rancher_version }}
+          RUN_TITLE: ${{ github.event.workflow_run.display_title }}
+        run: |
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            VERSION="$INPUT_VERSION"
+          else
+            VERSION="${RUN_TITLE##* - }"
+          fi
+
+          if [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "valid=true" >> "$GITHUB_OUTPUT"
+            echo "rancher_version=${VERSION}" >> "$GITHUB_OUTPUT"
+            echo "chart_version=${VERSION#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "No Rancher version found for this run ('${VERSION}'), nothing to check."
+            echo "valid=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check post release workflow results
+        id: check-results
+        if: steps.set-version.outputs.valid == 'true'
+        uses: ./.github/actions/check-post-release-results
+        with:
+          rancher-version: ${{ steps.set-version.outputs.rancher_version }}
+
+  report-post-release-results:
+    needs: check-post-release-results
+    if: needs.check-post-release-results.outputs.valid == 'true'
+    concurrency:
+      group: post-release-results-report
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e6de054238d6b7531b4efff3b6587d9aade6a06c # v6
+        with:
+          role-to-assume: ${{ secrets.IAM_ROLE }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-duration-seconds: 21600
+
+      - name: Report and notify post release results
+        uses: ./.github/actions/report-test-results
+        with:
+          complete: ${{ needs.check-post-release-results.outputs.complete }}
+          failed_workflows: ${{ needs.check-post-release-results.outputs.failed_workflows }}
+          slack-webhook-url: ${{ secrets.TEAM_SLACK_WEBHOOK_URL }}
+          rancher-tag-bucket: ${{ secrets.RANCHER_TAG_BUCKET }}
+          rancher-version: ${{ needs.check-post-release-results.outputs.rancher_version }}
+          message: "QA Post Release Checks Passed :white_check_mark:"
+
+  trigger-failed-post-release-tests:
+    needs: check-post-release-results
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      needs.check-post-release-results.outputs.valid == 'true' &&
+      needs.check-post-release-results.outputs.failed_workflows != ''
+    uses: ./.github/workflows/dispatch-workflows.yml
+    with:
+      rancher_version: ${{ needs.check-post-release-results.outputs.rancher_version }}
+      rancher_chart_version: ${{ needs.check-post-release-results.outputs.chart_version }}
+      workflow_list: ${{ needs.check-post-release-results.outputs.failed_workflows }}

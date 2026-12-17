@@ -87,7 +87,7 @@ jobs:
         with:
           dispatch-workflow-list: ${{ needs.get-dispatch-workflow-list.outputs.workflow_list }}
 
-  report-prime-head-results-v216:
+  report-test-results-v216:
     needs: check-prime-head-results
     if: github.ref == 'refs/heads/main' && needs.check-prime-head-results.outputs.complete_v216 != 'false'
     runs-on: ubuntu-latest
@@ -103,13 +103,14 @@ jobs:
           role-duration-seconds: 21600
 
       - name: Report and notify v2.16 prime head results
-        uses: ./.github/actions/report-prime-head-results
+        uses: ./.github/actions/report-test-results
         with:
           complete: ${{ needs.check-prime-head-results.outputs.complete_v216 }}
           failed_workflows: ${{ needs.check-prime-head-results.outputs.failed_workflows_v216 }}
           slack-webhook-url: ${{ secrets.TEAM_SLACK_WEBHOOK_URL }}
           rancher-tag-bucket: ${{ secrets.RANCHER_TAG_BUCKET }}
           rancher-version: ${{ needs.check-prime-head-results.outputs.rancher_version_v216 }}
+          message: "Release Testing Completed :white_check_mark:"
 
   trigger-failed-prime-head-tests-v216:
     needs: [check-prime-head-results, set-prime-head-chart-version]
@@ -121,7 +122,7 @@ jobs:
       workflow_list: ${{ needs.check-prime-head-results.outputs.failed_workflows_v216 }}
       qase_test_run_id: ${{ github.event.inputs.qase_test_run_id }}
 
-  report-prime-head-results-v215:
+  report-test-results-v215:
     needs: check-prime-head-results
     if: github.ref == 'refs/heads/main' && needs.check-prime-head-results.outputs.complete_v215 != 'false'
     runs-on: ubuntu-latest
@@ -137,13 +138,14 @@ jobs:
           role-duration-seconds: 21600
 
       - name: Report and notify v2.15 prime head results
-        uses: ./.github/actions/report-prime-head-results
+        uses: ./.github/actions/report-test-results
         with:
           complete: ${{ needs.check-prime-head-results.outputs.complete_v215 }}
           failed_workflows: ${{ needs.check-prime-head-results.outputs.failed_workflows_v215 }}
           slack-webhook-url: ${{ secrets.TEAM_SLACK_WEBHOOK_URL }}
           rancher-tag-bucket: ${{ secrets.RANCHER_TAG_BUCKET }}
           rancher-version: ${{ needs.check-prime-head-results.outputs.rancher_version_v215 }}
+          message: "Release Testing Completed :white_check_mark:"
 
   trigger-failed-prime-head-tests-v215:
     needs: [check-prime-head-results, set-prime-head-chart-version]

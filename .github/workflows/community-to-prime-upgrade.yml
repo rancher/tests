@@ -83,11 +83,10 @@ jobs:
         shell: bash
         run: |
           if [[ "$RUN_ALL_VERSIONS" == "true" || "$GITHUB_EVENT_NAME" == "schedule" ]]; then
-            versions='["17", "16"]'
+            versions='["17"]'
           else
             case "$RANCHER_VERSION_INPUT" in
               head) versions='["17"]' ;;
-              v2.16-head) versions='["16"]' ;;
               *) versions='[]' ;;
             esac
           fi
@@ -152,20 +151,11 @@ jobs:
             HB_TERRAFORM_VERSION, HB_TERRAFORM_VERSION
             HB_RANCHER_ADMIN_PASSWORD, HB_RANCHER_ADMIN_PASSWORD
             HB_RANCHER_VERSION_2_17_HEAD, HB_RANCHER_VERSION_2_17_HEAD
-            HB_RANCHER_VERSION_2_16_HEAD, HB_RANCHER_VERSION_2_16_HEAD
-            HB_RELEASED_COMMUNITY_RANCHER_VERSION_2_17, HB_RELEASED_COMMUNITY_RANCHER_VERSION_2_17
-            HB_RELEASED_COMMUNITY_RANCHER_VERSION_2_16, HB_RELEASED_COMMUNITY_RANCHER_VERSION_2_16
-            HB_RELEASED_COMMUNITY_RANCHER_CHART_VERSION_2_17, HB_RELEASED_COMMUNITY_RANCHER_CHART_VERSION_2_17
-            HB_RELEASED_COMMUNITY_RANCHER_CHART_VERSION_2_16, HB_RELEASED_COMMUNITY_RANCHER_CHART_VERSION_2_16
+            HB_RELEASED_RANCHER_CHART_VERSION_2_17, HB_RELEASED_RANCHER_CHART_VERSION_2_17
             HB_RKE2_VERSION_2_17, HB_RKE2_VERSION_2_17
             HB_K3S_VERSION_2_17, HB_K3S_VERSION_2_17
-            HB_RKE2_VERSION_2_16, HB_RKE2_VERSION_2_16
-            HB_K3S_VERSION_2_16, HB_K3S_VERSION_2_16
-            HB_RKE2_VERSION_2_15, HB_RKE2_VERSION_2_15
-            HB_K3S_VERSION_2_15, HB_K3S_VERSION_2_15
             HB_K3S_VERSION_SUFFIX, HB_K3S_VERSION_SUFFIX
             HB_QASE_RECURRING_TEST_RUN_ID_2_17, HB_QASE_RECURRING_TEST_RUN_ID_2_17
-            HB_QASE_RECURRING_TEST_RUN_ID_2_16, HB_QASE_RECURRING_TEST_RUN_ID_2_16
             HB_QA_PRIVATE_REGISTRY_NAME, HB_QA_PRIVATE_REGISTRY_NAME
             HB_QASE_AUTOMATION_TOKEN, HB_QASE_AUTOMATION_TOKEN
             HB_QASE_PROJECT_ID, HB_QASE_PROJECT_ID
@@ -243,8 +233,8 @@ jobs:
             ${{ 
               github.event.inputs.rancher_chart_version || 
               (github.event_name == 'workflow_dispatch' && github.event.inputs.rancher_chart_version) || 
-              (github.event_name == 'schedule' && fromJSON(env[format('HB_RELEASED_COMMUNITY_RANCHER_CHART_VERSION_2_{0}', matrix.version)]).value) ||
-              (github.event.inputs.run_all_versions == 'true' && fromJSON(env[format('HB_RELEASED_COMMUNITY_RANCHER_CHART_VERSION_2_{0}', matrix.version)]).value)
+              (github.event_name == 'schedule' && fromJSON(env[format('HB_RELEASED_RANCHER_CHART_VERSION_2_{0}', matrix.version)]).value) ||
+              (github.event.inputs.run_all_versions == 'true' && fromJSON(env[format('HB_RELEASED_RANCHER_CHART_VERSION_2_{0}', matrix.version)]).value)
             }}
 
       - name: Get Qase ID
@@ -283,11 +273,11 @@ jobs:
               windows2022Password: "<HB_AWS_WINDOWS_2022_PASSWORD>"
               windowsInstanceType: "<HB_AWS_WINDOWS_INSTANCE_TYPE>"
             standalone:
-              chartVersion: "${{ fromJSON(env[format('HB_RELEASED_COMMUNITY_RANCHER_CHART_VERSION_2_{0}', matrix.version)]).value }}"
+              chartVersion: "${{ fromJSON(env[format('HB_RELEASED_RANCHER_CHART_VERSION_2_{0}', matrix.version)]).value }}"
               rancherChartRepository: "<HB_COMMUNITY_HELM_CHART_URL>"
               rancherHostname: "${{ env.HOSTNAME_PREFIX }}.<HB_AWS_ROUTE_53_ZONE>"
               rancherImage: "<HB_RANCHER_SERVER_IMAGE>"
-              rancherTagVersion: "${{ fromJSON(env[format('HB_RELEASED_COMMUNITY_RANCHER_VERSION_2_{0}', matrix.version)]).value }}"
+              rancherTagVersion: "${{ fromJSON(env[format('HB_RELEASED_RANCHER_VERSION_2_{0}', matrix.version)]).value }}"
               registryPassword: "${{ env.DOCKERHUB_PASSWORD }}"
               registryUsername: "${{ env.DOCKERHUB_USERNAME }}"
               repo: "<HB_RANCHER_REPO>"
