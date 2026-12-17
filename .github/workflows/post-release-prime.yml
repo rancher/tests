@@ -266,7 +266,7 @@ jobs:
               rancherChartRepository: "<HB_PRIME_HELM_CHART_URL>"
               rancherAgentImage: "<HB_RELEASED_RANCHER_AGENT_IMAGE>"
               rancherHostname: "${{ env.HOSTNAME_PREFIX }}.<HB_AWS_ROUTE_53_ZONE>"
-              rancherImage: "${{ matrix.version >= '16' && '<HB_PRIME_HEAD_RANCHER_SERVER_IMAGE>' || '<HB_PRIME_RANCHER_IMAGE>' }}"
+              rancherImage: "${{ matrix.version >= '16' && '<HB_PRIME_RANCHER_SERVER_IMAGE>' || '<HB_PRIME_RANCHER_IMAGE>' }}"
               rancherTagVersion: "${{ env.RANCHER_VERSION }}"
               registryPassword: "${{ env.DOCKERHUB_PASSWORD }}"
               registryUsername: "${{ env.DOCKERHUB_USERNAME }}"
