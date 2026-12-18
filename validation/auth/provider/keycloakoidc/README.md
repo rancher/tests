@@ -73,6 +73,10 @@ Your GO suite should be set to `-run ^TestKeycloakOIDCAuthProviderSuite$`
 **Example:**
 `gotestsum --format standard-verbose --packages=github.com/rancher/tests/validation/auth/provider/keycloakoidc --junitfile results.xml -- -timeout=60m -tags=validation -v -run ^TestKeycloakOIDCAuthProviderSuite$`
 
+The suite is left out on Rancher v2.13 and older by its build tag, because user logins go through `/v1-oidc`,
+added in v2.14. The principal search tests in `keycloakoidc_principal_search_test.go` are also left out on v2.14,
+because they rely on `clientAuthenticatedSearch`, added in v2.15.
+
 **Run Keycloak OIDC Terraform Tests**
 Your GO suite should be set to `-run ^TestKeycloakOIDCTerraformSuite$`
 
@@ -86,3 +90,5 @@ provider terraform applies has it off while the fixture turns it on; principal s
 left to the auth provider suite rather than asserted here. Disable is skipped while
 rancher/terraform-provider-rancher2#2512 is open, because `enabled = false` is a no-op on every
 non-LDAP auth config resource.
+The suite is left out on Rancher v2.13 and older by its build tag, because the terraform provider for those lines has no
+`rancher2_auth_config_keycloak_oidc` resource.
