@@ -74,11 +74,13 @@ func VerifyClusterReady(client *rancher.Client, cluster *steveV1.SteveAPIObject)
 	defer cancel()
 
 	err := kwait.PollUntilContextTimeout(ctx, 10*time.Second, defaults.ThirtyMinuteTimeout, false, func(context.Context) (done bool, err error) {
-		client, err = client.ReLogin()
+		reloggedClient, err := client.ReLogin()
 		if err != nil {
 			logrus.Debugf("Unable to fetch cluster client (%s), retrying", clusterName)
 			return false, nil
 		}
+
+		client = reloggedClient
 
 		latestCluster, err := client.Steve.SteveType(stevetypes.Provisioning).ByID(clusterID)
 		if err != nil {
@@ -140,12 +142,12 @@ func VerifyClusterReadyV3(client *rancher.Client, clusterID string) error {
 	defer cancel()
 
 	err := kwait.PollUntilContextTimeout(ctx, 10*time.Second, defaults.ThirtyMinuteTimeout, false, func(context.Context) (bool, error) {
-		var err error
-
-		client, err = client.ReLogin()
+		reloggedClient, err := client.ReLogin()
 		if err != nil {
 			return false, nil
 		}
+
+		client = reloggedClient
 
 		clusterObj, err = client.Management.Cluster.ByID(clusterID)
 		if err != nil {

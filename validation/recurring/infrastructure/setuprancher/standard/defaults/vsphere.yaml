@@ -24,7 +24,7 @@ terraform:
     datacenter: "<HB_VSPHERE_DATACENTER>"
     datastore: "<HB_VSPHERE_DATASTORE>"
     datastoreCluster: ""
-    diskSize: "<HB_VSPHERE_DISK_SIZE>"
+    diskSize: "<HB_VSPHERE_RANCHER_DISK_SIZE>"
     firmware: efi
     folder: "<HB_VSPHERE_FOLDER>"
     guestID: "<HB_VSPHERE_GUEST_ID>"
@@ -41,7 +41,7 @@ terraform:
       datacenter: "<HB_VSPHERE_DATACENTER>"
       datastore: "<HB_VSPHERE_DATASTORE>"
       datastoreCluster: ""
-      diskSize: "<HB_VSPHERE_DISK_SIZE>"
+      diskSize: "<HB_VSPHERE_RANCHER_DISK_SIZE>"
       firmware: efi
       folder: "<HB_VSPHERE_FOLDER>"
       guestID: "<HB_VSPHERE_GUEST_ID>"

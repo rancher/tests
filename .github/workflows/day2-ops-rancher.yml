@@ -468,6 +468,6 @@ jobs:
         if: always() && github.event_name == 'schedule'
         uses: ./.github/actions/save-weekly-summary-result
         with:
-          rancher_version: ${{ env.UPGRADED_RANCHER_VERSION }}
+          rancher_version: ${{ env.RANCHER_VERSION }}
           workflow: day2-ops-rancher
           job: v2-${{ matrix.version }}
