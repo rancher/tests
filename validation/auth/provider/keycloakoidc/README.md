@@ -75,7 +75,8 @@ Your GO suite should be set to `-run ^TestKeycloakOIDCAuthProviderSuite$`
 
 The suite is left out on Rancher v2.13 and older by its build tag, because user logins go through `/v1-oidc`,
 added in v2.14. The principal search tests in `keycloakoidc_principal_search_test.go` are also left out on v2.14,
-because they rely on `clientAuthenticatedSearch`, added in v2.15.
+because they rely on `clientAuthenticatedSearch`, added in v2.15. The configureTest scope test in
+`keycloakoidc_configuretest_scope_test.go` is left out on v2.15 and older, because the fix for rancher/rancher#57708 is in v2.16.
 
 **Run Keycloak OIDC Terraform Tests**
 Your GO suite should be set to `-run ^TestKeycloakOIDCTerraformSuite$`
