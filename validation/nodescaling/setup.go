@@ -58,6 +58,12 @@ func Setup(t *testing.T, clusterType string) *nodeScalingTest {
 	s.CattleConfig, err = defaults.LoadPackageDefaults(s.CattleConfig, "", providerName)
 	require.NoError(t, err)
 
+	s.CattleConfig, err = defaults.LoadSecretsManagerDefaults(s.CattleConfig)
+	require.NoError(t, err)
+
+	err = defaults.VerifyCattleConfig(s.CattleConfig, nil)
+	require.NoError(t, err)
+
 	loggingConfig := new(logging.Logging)
 	operations.LoadObjectFromMap(logging.LoggingKey, s.CattleConfig, loggingConfig)
 

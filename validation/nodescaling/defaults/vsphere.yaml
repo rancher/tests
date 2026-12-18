@@ -4,16 +4,31 @@ rancher:
   insecure: true
   cleanup: true
 
+logging:
+  level: "<HB_LOGGING_LEVEL>"
+
 clusterConfig:
   machinePools:
   - machinePoolConfig:
       etcd: true
+      controlplane: false
+      worker: false
       quantity: 1
   - machinePoolConfig:
+      etcd: false
       controlplane: true
+      worker: false
       quantity: 1
   - machinePoolConfig:
+      etcd: false
+      controlplane: false
       worker: true
+      quantity: 1
+  - machinePoolConfig:
+      etcd: false
+      controlplane: false
+      worker: false
+      windows: true
       quantity: 1
   kubernetesVersion: ""
   cni: "calico"
@@ -22,46 +37,46 @@ clusterConfig:
 vmwarevsphereCredentials:
   password: "<required>"
   username: "<required>"
-  vcenter: "<required>"
+  vcenter: "<HB_VSPHERE_VCENTER>"
   vcenterPort: "443"
 
 vmwarevsphereMachineConfigs:
-  pool: "<required>"
-  datacenter: "<required>"
-  datastore: "<required>"
-  folder: "<required>"
-  hostsystem: "<required>"
+  pool: "<HB_VSPHERE_POOL>"
+  datacenter: "<HB_VSPHERE_DATACENTER>"
+  datastore: "<HB_VSPHERE_DATASTORE>"
+  folder: "<HB_VSPHERE_FOLDER>"
+  hostsystem: "<HB_VSPHERE_HOST_SYSTEM_CLUSTER>"
   vmwarevsphereMachineConfig:
   - cfgparam: ["disk.enableUUID=TRUE"]
     customAttribute: []
     roles: ["etcd", "controlplane", "worker"]
-    cloneFrom: "<required>"
-    cpuCount: "<required>"
-    creationType: "template"
+    cloneFrom: "<HB_VSPHERE_CLONE_FROM>"
+    cpuCount: "<HB_VSPHERE_CPU_COUNT>"
+    creationType: "<HB_VSPHERE_CREATION_TYPE>"
     datastoreCluster: ""
-    diskSize: "<required>"
-    memorySize: "<required>"
-    network: ["/<required>"]
-    os: "linux"
-    sshPassword: "<required>"
+    diskSize: "<HB_VSPHERE_DISK_SIZE>"
+    memorySize: "<HB_VSPHERE_MEMORY_SIZE>"
+    network: ["<HB_VSPHERE_NETWORK>"]
+    os: "<HB_VSPHERE_OS>"
+    sshPassword: "<HB_VSPHERE_DOCKER_SSH_PASSWORD>"
     sshPort: "22"
-    sshUser: "<required>"
+    sshUser: "<HB_VSPHERE_DOCKER_SSH_USERNAME>"
     tag: []
-    sshUserGroup: "<required>"
+    sshUserGroup: "<HB_VSPHERE_DOCKER_SSH_USER_GROUP>"
   - cfgparam: ["disk.enableUUID=TRUE"]
     customAttribute: []
     roles: ["windows"]
-    cloneFrom: "<required>"
+    cloneFrom: "<HB_VSPHERE_CLONE_FROM_WINDOWS>"
     cloudConfig: "#cloud-config\n\n"
-    cpuCount: "<required>"
-    creationType: "template"
+    cpuCount: "<HB_VSPHERE_CPU_COUNT>"
+    creationType: "<HB_VSPHERE_CREATION_TYPE>"
     datastoreCluster: ""
-    diskSize: "<required>"
-    memorySize: "<required>"
-    network: ["/<required>"]
-    os: "windows"
-    sshPassword: "<required>"
+    diskSize: "<HB_VSPHERE_DISK_SIZE_WINDOWS>"
+    memorySize: "<HB_VSPHERE_MEMORY_SIZE_WINDOWS>"
+    network: ["<HB_VSPHERE_NETWORK>"]
+    os: "<HB_VSPHERE_OS_WINDOWS>"
+    sshPassword: "<HB_VSPHERE_DOCKER_SSH_PASSWORD>"
     sshPort: "22"
-    sshUser: "<required>"
+    sshUser: "<HB_VSPHERE_DOCKER_SSH_USERNAME>"
     tag: []
-    sshUserGroup: "<required>"
+    sshUserGroup: "<HB_VSPHERE_DOCKER_SSH_USER_GROUP>"

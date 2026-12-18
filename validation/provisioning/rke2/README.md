@@ -146,24 +146,6 @@ Dynamic tests do not have a static name
 #### Run Commands:
 1. `gotestsum --format standard-verbose --packages=github.com/rancher/tests/validation/provisioning/rke2 --junitfile results.xml --jsonfile results.json -- -tags=validation -run TestDynamicCustom -timeout=1h -v`
 
-
-### Dynamic Node Driver Test
-
-#### Description: 
-Dynamic node driver test verifies that a user defined node driver cluster provisions properly.
-
-#### Required Configurations: 
-1. [Cloud Credential](#cloud-credential-config)
-2. [Cluster Config](#cluster-config)
-3. [Machine Config](#machine-config)
-
-#### Table Tests
-Dynamic tests do not have a static name
-
-#### Run Commands:
-1. `gotestsum --format standard-verbose --packages=github.com/rancher/tests/validation/provisioning/rke2 --junitfile results.xml --jsonfile results.json -- -tags=validation -run TestDynamicNodeDriver -timeout=1h -v`
-
-
 ### Hardened Test
 
 #### Description: 

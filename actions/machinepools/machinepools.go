@@ -119,8 +119,23 @@ func LoadMachineConfigs(provider string) MachineConfigs {
 func MatchNodeRolesToMachinePool(nodeRoles NodeRoles, machinePools []apisV1.RKEMachinePool) (int, int32) {
 	count := int32(0)
 
+	// If the node role found is Windows, match against Windows-labeled worker pools explicitly.
+	if nodeRoles.Windows {
+		for index, machinePoolConfig := range machinePools {
+			if machinePoolConfig.WorkerRole && machinePoolConfig.Labels[osAnnotation] == windows {
+				return index, *machinePoolConfig.Quantity
+			}
+		}
+
+		return -1, count
+	}
+
 	// First pass: exact match on all three roles.
 	for index, machinePoolConfig := range machinePools {
+		if machinePoolConfig.Labels[osAnnotation] == windows {
+			continue
+		}
+
 		if nodeRoles.ControlPlane != machinePoolConfig.ControlPlaneRole {
 			continue
 		}
@@ -140,6 +155,10 @@ func MatchNodeRolesToMachinePool(nodeRoles NodeRoles, machinePools []apisV1.RKEM
 
 	// Second pass: subset match — pool must include all requested roles (combined-role pools).
 	for index, machinePoolConfig := range machinePools {
+		if machinePoolConfig.Labels[osAnnotation] == windows {
+			continue
+		}
+
 		if nodeRoles.ControlPlane && !machinePoolConfig.ControlPlaneRole {
 			continue
 		}
@@ -155,17 +174,6 @@ func MatchNodeRolesToMachinePool(nodeRoles NodeRoles, machinePools []apisV1.RKEM
 		count += *machinePoolConfig.Quantity
 
 		return index, count
-	}
-
-	// If the nodeRole is for a Windows node, this separate check is needed. This is because
-	// the machinePoolConfig does not account for Windows nodes. This results in a scaling
-	// issue when working with Windows nodes.
-	if nodeRoles.Windows {
-		for index, machinePoolConfig := range machinePools {
-			if machinePoolConfig.WorkerRole && machinePoolConfig.Labels[osAnnotation] == windows {
-				return index, count
-			}
-		}
 	}
 
 	return -1, count
