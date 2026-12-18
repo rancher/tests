@@ -58,6 +58,12 @@ func Setup(t *testing.T, clusterType string) *certRotationTest {
 	c.CattleConfig, err = defaults.LoadPackageDefaults(c.CattleConfig, "", providerName)
 	require.NoError(t, err)
 
+	c.CattleConfig, err = defaults.LoadSecretsManagerDefaults(c.CattleConfig)
+	require.NoError(t, err)
+
+	err = defaults.VerifyCattleConfig(c.CattleConfig, nil)
+	require.NoError(t, err)
+
 	loggingConfig := new(logging.Logging)
 	operations.LoadObjectFromMap(logging.LoggingKey, c.CattleConfig, loggingConfig)
 
