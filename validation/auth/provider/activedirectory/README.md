@@ -138,6 +138,10 @@ build tag leaves it out of older lines.
 
 Your GO suite should be set to `-run ^TestActiveDirectoryPrincipalIDTestSuite$`
 
+**Run Active Directory Single Logout Tests**
+
+Your GO suite should be set to `-run ^TestActiveDirectorySLOSuite$`
+
 ## Terraform Tests
 
 `TestActiveDirectoryTerraformSuite` enables, disables and destroys Active Directory through the

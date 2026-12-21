@@ -122,6 +122,10 @@ missing or duplicated `uid` need the fix for rancher/rancher#58663 (v2.17, v2.16
 
 Your GO suite should be set to -run ^TestOpenLDAPPrincipalIDTestSuite$
 
+**Run OpenLDAP Single Logout Tests**
+
+Your GO suite should be set to -run ^TestOpenLDAPSLOSuite$
+
 ## Terraform Tests
 
 `TestOpenLDAPTerraformSuite` enables, disables and destroys OpenLDAP through the

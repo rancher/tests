@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 
+	authext "github.com/rancher/shepherd/extensions/auth"
+
 	"github.com/rancher/shepherd/clients/rancher"
 	"github.com/rancher/shepherd/clients/rancher/auth"
 	"github.com/rancher/shepherd/clients/rancher/auth/oidcprovider"
@@ -377,6 +379,17 @@ func GetExternalGroupPrincipalID(providerName, groupName string) string {
 // GetExternalUserPrincipalID constructs a user principal ID for an external auth provider
 func GetExternalUserPrincipalID(providerName string, user User) string {
 	return GetUserPrincipalID(providerName, PrincipalNameOf(user), "", "")
+}
+
+// LogoutAll ends the session at the provider's identity provider and returns the address the browser is sent to
+func LogoutAll(client *rancher.Client, providerName string) (string, error) {
+	rancherAPIHost := rancherAPIHostFromConfig(client)
+	if rancherAPIHost == "" {
+		return "", fmt.Errorf("the rancher config names no host, the identity provider sends the browser back "+
+			"to it after it ends the %s session, so it must be set", providerName)
+	}
+
+	return authext.LogoutAll(client, rancherAPIHost)
 }
 
 // UpdateAccessMode updates the auth config to the specified access mode with optional allowed principal IDs

@@ -72,3 +72,9 @@ Your GO suite should be set to `-run ^TestGenericSAMLKeycloakAuthProviderSuite$`
 
 **Example:**
 `gotestsum --format standard-verbose --packages=github.com/rancher/tests/validation/auth/provider/genericsamlkeycloak --junitfile results.xml -- -timeout=60m -tags=validation -v -run ^TestGenericSAMLKeycloakAuthProviderSuite$`
+
+**Run Generic SAML Single Logout Tests**
+Your GO suite should be set to `-run ^TestGenericSAMLSLOSuite$`
+
+**Example:**
+`gotestsum --format standard-verbose --packages=github.com/rancher/tests/validation/auth/provider/genericsamlkeycloak --junitfile results.xml -- -timeout=60m -tags=validation -v -run ^TestGenericSAMLSLOSuite$`

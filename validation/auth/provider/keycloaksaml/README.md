@@ -71,6 +71,12 @@ Your GO suite should be set to `-run ^TestKeycloakSAMLAuthProviderSuite$`
 **Example:**
 `gotestsum --format standard-verbose --packages=github.com/rancher/tests/validation/auth/provider/keycloaksaml --junitfile results.xml -- -timeout=60m -tags=validation -v -run ^TestKeycloakSAMLAuthProviderSuite$`
 
+**Run Keycloak SAML Single Logout Tests**
+Your GO suite should be set to `-run ^TestKeycloakSAMLSLOSuite$`
+
+**Example:**
+`gotestsum --format standard-verbose --packages=github.com/rancher/tests/validation/auth/provider/keycloaksaml --junitfile results.xml -- -timeout=60m -tags=validation -v -run ^TestKeycloakSAMLSLOSuite$`
+
 ## Terraform Tests
 
 `TestKeycloakSAMLTerraformSuite` enables, disables and destroys Keycloak SAML through the
