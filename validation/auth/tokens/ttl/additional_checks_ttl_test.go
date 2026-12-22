@@ -91,7 +91,7 @@ func (a *TokenTTLAdditionalChecksTestSuite) TestNegativeTTLOnGeneralTokens() {
 	require.NoError(a.T(), err)
 	require.Equal(a.T(), int64(0), unlimitedV3Token.TTLMillis)
 	require.False(a.T(), unlimitedV3Token.Expired)
-	require.NoError(a.T(), tokenapi.VerifyTokenAuthenticates(unlimitedV3Token.Token))
+	require.NoError(a.T(), v3tokenapi.VerifyV3TokenAuthenticates(a.client, unlimitedV3Token.Token))
 }
 
 func (a *TokenTTLAdditionalChecksTestSuite) TestTokenStopsWorkingAfterExpiry() {
@@ -384,10 +384,7 @@ func (a *TokenTTLAdditionalChecksTestSuite) TestVeryLargeFiniteTTLsAcceptedWhenM
 	require.NoError(a.T(), tokenapi.VerifyTokenAuthenticates(secondExtToken.Status.BearerToken))
 }
 
-// Skipped Test - GH#58668
 func (a *TokenTTLAdditionalChecksTestSuite) TestInvalidAuthTokenDefaultTTLMinutesRejected() {
-	a.T().Skip("Blocked by https://github.com/rancher/rancher/issues/58668")
-
 	subSession := a.session.NewSession()
 	defer subSession.Cleanup()
 
@@ -416,10 +413,7 @@ func (a *TokenTTLAdditionalChecksTestSuite) TestInvalidAuthTokenDefaultTTLMinute
 	require.Equal(a.T(), int64(86400000), token.Spec.TTL)
 }
 
-// Skipped Test - GH#58668
 func (a *TokenTTLAdditionalChecksTestSuite) TestInvalidAuthTokenMaxTTLMinutesRejected() {
-	a.T().Skip("Blocked by https://github.com/rancher/rancher/issues/58668")
-
 	subSession := a.session.NewSession()
 	defer subSession.Cleanup()
 
@@ -451,10 +445,7 @@ func (a *TokenTTLAdditionalChecksTestSuite) TestInvalidAuthTokenMaxTTLMinutesRej
 	require.Equal(a.T(), threeDaysMillis, token.Spec.TTL)
 }
 
-// Skipped Test - GH#58668
 func (a *TokenTTLAdditionalChecksTestSuite) TestInvalidKubeconfigDefaultTTLMinutesRejected() {
-	a.T().Skip("Blocked by https://github.com/rancher/rancher/issues/58668")
-
 	subSession := a.session.NewSession()
 	defer subSession.Cleanup()
 
@@ -491,10 +482,7 @@ func (a *TokenTTLAdditionalChecksTestSuite) TestInvalidKubeconfigDefaultTTLMinut
 	require.Equal(a.T(), int64(86400000), backingTokens.Items[0].Spec.TTL)
 }
 
-// Skipped Test - GH#58668
 func (a *TokenTTLAdditionalChecksTestSuite) TestInvalidKubeconfigMaxTTLMinutesRejected() {
-	a.T().Skip("Blocked by https://github.com/rancher/rancher/issues/58668")
-
 	subSession := a.session.NewSession()
 	defer subSession.Cleanup()
 
@@ -528,6 +516,30 @@ func (a *TokenTTLAdditionalChecksTestSuite) TestInvalidKubeconfigMaxTTLMinutesRe
 	require.NoError(a.T(), err)
 	require.NotEmpty(a.T(), backingTokens.Items, "expected at least one backing token for kubeconfig %s", kubeconfig.Name)
 	require.Equal(a.T(), int64(259200000), backingTokens.Items[0].Spec.TTL)
+}
+
+func (a *TokenTTLAdditionalChecksTestSuite) TestLoginTokenUsesInstallationDefaultTTL() {
+	subSession := a.session.NewSession()
+	defer subSession.Cleanup()
+
+	log.Info("Verifying that a login token created at the installation default TTL settings receives the expected 16 hour TTL")
+
+	require.NoError(a.T(), settingsapi.ResetTokenTTLSettingsToDefault(a.client, []string{
+		settingsapi.AuthTokenDefaultTTLMinutes,
+		settingsapi.AuthTokenMaxTTLMinutes,
+		settingsapi.KubeconfigDefaultTTLMinutes,
+		settingsapi.KubeconfigMaxTTLMinutes,
+	}))
+
+	user, userClient, err := rbac.SetupUser(a.client, rbac.StandardUser.String())
+	require.NoError(a.T(), err)
+
+	loginToken, err := v3tokenapi.GetLoginV3Token(userClient, user.ID)
+	require.NoError(a.T(), err)
+	require.False(a.T(), loginToken.IsDerived, "expected the login token, not a user-created derived token")
+	require.Equal(a.T(), int64(57600000), loginToken.TTLMillis)
+	require.NotEmpty(a.T(), loginToken.ExpiresAt)
+	require.NoError(a.T(), tokenapi.VerifyExpiresAtMatchesTTLMillis(loginToken.ExpiresAt, 57600000))
 }
 
 func TestTokenTTLAdditionalChecksTestSuite(t *testing.T) {

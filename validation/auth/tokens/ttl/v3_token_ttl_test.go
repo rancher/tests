@@ -274,7 +274,7 @@ func (v *V3TokenTTLTestSuite) TestV3DefaultAndMaxBothZeroAllowTokenWithoutExpira
 	require.NoError(v.T(), err)
 	require.Equal(v.T(), int64(0), token.TTLMillis)
 	require.Empty(v.T(), token.ExpiresAt)
-	require.NoError(v.T(), tokenapi.VerifyTokenAuthenticates(token.Token))
+	require.NoError(v.T(), v3tokenapi.VerifyV3TokenAuthenticates(v.client, token.Token))
 }
 
 func (v *V3TokenTTLTestSuite) TestV3ExplicitTTLEqualToMaxAccepted() {
