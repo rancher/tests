@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strings"
 
+	authext "github.com/rancher/shepherd/extensions/auth"
+
 	"github.com/rancher/norman/httperror"
 	"github.com/rancher/norman/types"
 	"github.com/rancher/shepherd/clients/rancher"
@@ -270,6 +272,20 @@ func VerifyLoginRefused(err error, statusCode int) error {
 
 	if apiError.Code.Status != statusCode {
 		return fmt.Errorf("expected login status %d, got %d: %v", statusCode, apiError.Code.Status, err)
+	}
+
+	return nil
+}
+
+// VerifyLogoutRefused checks that err is a logout Rancher refused with the given HTTP status
+func VerifyLogoutRefused(err error, statusCode int) error {
+	var logoutError *authext.LogoutError
+	if !errors.As(err, &logoutError) {
+		return fmt.Errorf("expected Rancher to refuse the logout with status %d, got: %v", statusCode, err)
+	}
+
+	if logoutError.StatusCode != statusCode {
+		return fmt.Errorf("expected Rancher to refuse the logout with status %d, got %d: %s", statusCode, logoutError.StatusCode, logoutError.Body)
 	}
 
 	return nil

@@ -73,6 +73,12 @@ Your GO suite should be set to `-run ^TestKeycloakOIDCAuthProviderSuite$`
 **Example:**
 `gotestsum --format standard-verbose --packages=github.com/rancher/tests/validation/auth/provider/keycloakoidc --junitfile results.xml -- -timeout=60m -tags=validation -v -run ^TestKeycloakOIDCAuthProviderSuite$`
 
+**Run Keycloak OIDC Single Logout Tests**
+Your GO suite should be set to `-run ^TestKeycloakOIDCSLOSuite$`
+
+**Example:**
+`gotestsum --format standard-verbose --packages=github.com/rancher/tests/validation/auth/provider/keycloakoidc --junitfile results.xml -- -timeout=60m -tags=validation -v -run ^TestKeycloakOIDCSLOSuite$`
+
 The suite is left out on Rancher v2.13 and older by its build tag, because user logins go through `/v1-oidc`,
 added in v2.14. The principal search tests in `keycloakoidc_principal_search_test.go` are also left out on v2.14,
 because they rely on `clientAuthenticatedSearch`, added in v2.15. The configureTest scope test in
