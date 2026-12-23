@@ -13,7 +13,6 @@ import (
 	extclusterapi "github.com/rancher/shepherd/extensions/kubeapi/cluster"
 	extsettingsapi "github.com/rancher/shepherd/extensions/kubeapi/settings"
 	exttokenapi "github.com/rancher/shepherd/extensions/kubeapi/tokens"
-	v3kubeconfig "github.com/rancher/shepherd/extensions/kubeconfig"
 	"github.com/rancher/shepherd/pkg/session"
 	kubeconfigapi "github.com/rancher/tests/actions/kubeapi/kubeconfigs"
 	settingsapi "github.com/rancher/tests/actions/kubeapi/settings"
@@ -83,6 +82,7 @@ func (kc *KubeconfigTokenTTLTestSuite) TestKubeconfigDefaultTTLAppliesToNewToken
 	require.Equal(kc.T(), int64(86400000), backingToken.Spec.TTL)
 	require.NotEqual(kc.T(), int64(2592000000), backingToken.Spec.TTL)
 	require.NoError(kc.T(), tokenapi.VerifyExpiresAtMatchesTTL(backingToken.Status.ExpiresAt, 24*time.Hour))
+	require.NoError(kc.T(), tokenapi.VerifyTokenAuthenticates(backingToken.Status.BearerToken))
 }
 
 func (kc *KubeconfigTokenTTLTestSuite) TestKubeconfigExplicitTTLBelowMaxRespected() {
@@ -1169,56 +1169,12 @@ func (kc *KubeconfigTokenTTLTestSuite) TestKubeconfigDefaultMaxAndGeneralMaxAllZ
 	require.Equal(kc.T(), kubeconfigCountBefore, kubeconfigCountAfter, "no new kubeconfig should have been created")
 	require.Equal(kc.T(), tokenCountBefore, tokenCountAfter, "no new backing ext.Token should have been created")
 
-	clientConfig, err := v3kubeconfig.GetKubeconfig(kc.client, extclusterapi.LocalCluster)
-	require.NoError(kc.T(), err)
-	rawConfig, err := (*clientConfig).RawConfig()
-	require.NoError(kc.T(), err)
-	credential, err := kubeconfigapi.ExtractBearerToken(rawConfig)
-	require.NoError(kc.T(), err)
-
-	tokenID := strings.SplitN(credential, ":", 2)[0]
-	v3Token, err := kc.client.Management.Token.ByID(tokenID)
+	v3Token, credential, err := v3tokenapi.GetV3KubeconfigToken(kc.client, extclusterapi.LocalCluster)
 	require.NoError(kc.T(), err)
 	require.Equal(kc.T(), int64(0), v3Token.TTLMillis)
 	require.Empty(kc.T(), v3Token.ExpiresAt)
 
-	require.NoError(kc.T(), tokenapi.VerifyTokenAuthenticates(credential))
-}
-
-func (kc *KubeconfigTokenTTLTestSuite) TestAllKubeconfigPathsUseTheSameDefaults() {
-	subSession := kc.session.NewSession()
-	defer subSession.Cleanup()
-
-	log.Info("Verifying that the ext.Kubeconfig API path uses the same default TTL as the other kubeconfig creation paths")
-
-	require.NoError(kc.T(), settingsapi.ResetTokenTTLSettingsToDefault(kc.client, []string{
-		settingsapi.AuthTokenDefaultTTLMinutes,
-		settingsapi.AuthTokenMaxTTLMinutes,
-		settingsapi.KubeconfigDefaultTTLMinutes,
-		settingsapi.KubeconfigMaxTTLMinutes,
-	}))
-
-	require.NoError(kc.T(), extsettingsapi.UpdateGlobalSetting(kc.client, settingsapi.KubeconfigDefaultTTLMinutes, strconv.FormatInt(1440, 10)))
-	require.NoError(kc.T(), extsettingsapi.UpdateGlobalSetting(kc.client, settingsapi.KubeconfigMaxTTLMinutes, strconv.FormatInt(10080, 10)))
-	require.NoError(kc.T(), extsettingsapi.UpdateGlobalSetting(kc.client, settingsapi.AuthTokenMaxTTLMinutes, strconv.FormatInt(43200, 10)))
-	require.NoError(kc.T(), settingsapi.VerifyGlobalSettingValue(kc.client, settingsapi.KubeconfigDefaultTTLMinutes, "1440"))
-	require.NoError(kc.T(), settingsapi.VerifyGlobalSettingValue(kc.client, settingsapi.KubeconfigMaxTTLMinutes, "10080"))
-	require.NoError(kc.T(), settingsapi.VerifyGlobalSettingValue(kc.client, settingsapi.AuthTokenMaxTTLMinutes, "43200"))
-
-	kubeconfig, err := kubeconfigapi.CreateKubeconfig(kc.client, []string{extclusterapi.LocalCluster}, "", nil)
-	require.NoError(kc.T(), err)
-	require.Equal(kc.T(), int64(86400), kubeconfig.Spec.TTL)
-	backingToken, err := kubeconfigapi.GetFirstBackingExtToken(kc.client, kubeconfig.Name)
-	require.NoError(kc.T(), err)
-	require.Equal(kc.T(), int64(86400000), backingToken.Spec.TTL)
-	require.NoError(kc.T(), tokenapi.VerifyTokenAuthenticates(backingToken.Status.BearerToken))
-
-	uiKubeconfig, err := kubeconfigapi.CreateKubeconfig(kc.client, []string{extclusterapi.LocalCluster}, "", nil)
-	require.NoError(kc.T(), err)
-	uiToken, err := kubeconfigapi.GetFirstBackingExtToken(kc.client, uiKubeconfig.Name)
-	require.NoError(kc.T(), err)
-	require.Equal(kc.T(), int64(86400000), uiToken.Spec.TTL)
-	require.NoError(kc.T(), tokenapi.VerifyTokenAuthenticates(uiToken.Status.BearerToken))
+	require.NoError(kc.T(), v3tokenapi.VerifyV3TokenAuthenticates(kc.client, credential))
 }
 
 // Skipped Test - GH#58661
@@ -1276,6 +1232,223 @@ func (kc *KubeconfigTokenTTLTestSuite) TestIntegerOverflowInTTLValidationRejecte
 	require.NoError(kc.T(), err)
 	require.Equal(kc.T(), kubeconfigCountBefore, kubeconfigCountAfter, "no new kubeconfig should have been created")
 	require.Equal(kc.T(), tokenCountBefore, tokenCountAfter, "no new backing ext.Token should have been created")
+}
+
+func (kc *KubeconfigTokenTTLTestSuite) TestExtTokenOfKindKubeconfigCappedByKubeconfigMax() {
+	subSession := kc.session.NewSession()
+	defer subSession.Cleanup()
+
+	log.Info("Verifying that an ext token of kind kubeconfig requested above the kubeconfig max is capped to the kubeconfig max when it is the lower limit")
+
+	require.NoError(kc.T(), settingsapi.ResetTokenTTLSettingsToDefault(kc.client, []string{
+		settingsapi.AuthTokenDefaultTTLMinutes,
+		settingsapi.AuthTokenMaxTTLMinutes,
+		settingsapi.KubeconfigDefaultTTLMinutes,
+		settingsapi.KubeconfigMaxTTLMinutes,
+	}))
+
+	require.NoError(kc.T(), extsettingsapi.UpdateGlobalSetting(kc.client, settingsapi.AuthTokenMaxTTLMinutes, strconv.FormatInt(129600, 10)))
+	require.NoError(kc.T(), extsettingsapi.UpdateGlobalSetting(kc.client, settingsapi.KubeconfigMaxTTLMinutes, strconv.FormatInt(28800, 10)))
+	require.NoError(kc.T(), settingsapi.VerifyGlobalSettingValue(kc.client, settingsapi.AuthTokenMaxTTLMinutes, "129600"))
+	require.NoError(kc.T(), settingsapi.VerifyGlobalSettingValue(kc.client, settingsapi.KubeconfigMaxTTLMinutes, "28800"))
+
+	token, err := tokenapi.CreateExtTokenOfKind(kc.client, tokenapi.ExtTokenKindKubeconfig, 5184000000)
+	require.NoError(kc.T(), err)
+	require.Equal(kc.T(), int64(1728000000), token.Spec.TTL)
+	require.NoError(kc.T(), tokenapi.VerifyExpiresAtMatchesTTL(token.Status.ExpiresAt, 20*24*time.Hour))
+	require.NoError(kc.T(), tokenapi.VerifyTokenAuthenticates(token.Status.BearerToken))
+}
+
+func (kc *KubeconfigTokenTTLTestSuite) TestExtTokenOfKindKubeconfigInstallationDefault() {
+	subSession := kc.session.NewSession()
+	defer subSession.Cleanup()
+
+	log.Info("Verifying that an ext token of kind kubeconfig created without a TTL at the installation default settings receives the kubeconfig default TTL")
+
+	require.NoError(kc.T(), settingsapi.ResetTokenTTLSettingsToDefault(kc.client, []string{
+		settingsapi.AuthTokenDefaultTTLMinutes,
+		settingsapi.AuthTokenMaxTTLMinutes,
+		settingsapi.KubeconfigDefaultTTLMinutes,
+		settingsapi.KubeconfigMaxTTLMinutes,
+	}))
+
+	require.NoError(kc.T(), settingsapi.VerifyGlobalSettingDefaultValue(kc.client, settingsapi.KubeconfigDefaultTTLMinutes, "43200"))
+
+	token, err := tokenapi.CreateExtTokenOfKind(kc.client, tokenapi.ExtTokenKindKubeconfig, 0)
+	require.NoError(kc.T(), err)
+	require.Equal(kc.T(), int64(2592000000), token.Spec.TTL)
+	require.NoError(kc.T(), tokenapi.VerifyExpiresAtMatchesTTL(token.Status.ExpiresAt, 30*24*time.Hour))
+}
+
+func (kc *KubeconfigTokenTTLTestSuite) TestKubeconfigWithoutTTLRejectedWhenAllSettingsZero() {
+	subSession := kc.session.NewSession()
+	defer subSession.Cleanup()
+
+	log.Info("Verifying that a kubeconfig created without spec.ttl is rejected with a message when the kubeconfig default, kubeconfig max and general max are all 0")
+
+	require.NoError(kc.T(), settingsapi.ResetTokenTTLSettingsToDefault(kc.client, []string{
+		settingsapi.AuthTokenDefaultTTLMinutes,
+		settingsapi.AuthTokenMaxTTLMinutes,
+		settingsapi.KubeconfigDefaultTTLMinutes,
+		settingsapi.KubeconfigMaxTTLMinutes,
+	}))
+
+	require.NoError(kc.T(), extsettingsapi.UpdateGlobalSetting(kc.client, settingsapi.KubeconfigDefaultTTLMinutes, strconv.FormatInt(0, 10)))
+	require.NoError(kc.T(), extsettingsapi.UpdateGlobalSetting(kc.client, settingsapi.KubeconfigMaxTTLMinutes, strconv.FormatInt(0, 10)))
+	require.NoError(kc.T(), extsettingsapi.UpdateGlobalSetting(kc.client, settingsapi.AuthTokenMaxTTLMinutes, strconv.FormatInt(0, 10)))
+	require.NoError(kc.T(), settingsapi.VerifyGlobalSettingValue(kc.client, settingsapi.KubeconfigDefaultTTLMinutes, "0"))
+	require.NoError(kc.T(), settingsapi.VerifyGlobalSettingValue(kc.client, settingsapi.KubeconfigMaxTTLMinutes, "0"))
+	require.NoError(kc.T(), settingsapi.VerifyGlobalSettingValue(kc.client, settingsapi.AuthTokenMaxTTLMinutes, "0"))
+
+	_, err := kubeconfigapi.CreateKubeconfig(kc.client, []string{extclusterapi.LocalCluster}, "", nil)
+	require.Error(kc.T(), err)
+	require.True(kc.T(), k8serrors.IsBadRequest(err), "expected HTTP 400, got: %s", err)
+	require.Contains(kc.T(), err.Error(), "please fix the default")
+}
+
+func (kc *KubeconfigTokenTTLTestSuite) TestV3KubeconfigDefaultTTLAppliesToNewToken() {
+	subSession := kc.session.NewSession()
+	defer subSession.Cleanup()
+
+	log.Info("Verifying that a v3 kubeconfig token at installation default settings receives the 30 day kubeconfig default TTL")
+
+	require.NoError(kc.T(), settingsapi.ResetTokenTTLSettingsToDefault(kc.client, []string{
+		settingsapi.AuthTokenDefaultTTLMinutes,
+		settingsapi.AuthTokenMaxTTLMinutes,
+		settingsapi.KubeconfigDefaultTTLMinutes,
+		settingsapi.KubeconfigMaxTTLMinutes,
+	}))
+
+	require.NoError(kc.T(), settingsapi.VerifyGlobalSettingDefaultValue(kc.client, settingsapi.KubeconfigDefaultTTLMinutes, "43200"))
+
+	v3Token, credential, err := v3tokenapi.GetV3KubeconfigToken(kc.client, extclusterapi.LocalCluster)
+	require.NoError(kc.T(), err)
+	require.Equal(kc.T(), int64(2592000000), v3Token.TTLMillis)
+	require.NoError(kc.T(), tokenapi.VerifyExpiresAtMatchesTTLMillis(v3Token.ExpiresAt, 2592000000))
+	require.NoError(kc.T(), v3tokenapi.VerifyV3TokenAuthenticates(kc.client, credential))
+}
+
+func (kc *KubeconfigTokenTTLTestSuite) TestV3KubeconfigCappedByGeneralMaxWhenKubeconfigMaxIsLarger() {
+	subSession := kc.session.NewSession()
+	defer subSession.Cleanup()
+
+	log.Info("Verifying that a v3 kubeconfig token with a 180 day kubeconfig default and max is capped to the 90 day general max, and still authenticates")
+
+	require.NoError(kc.T(), settingsapi.ResetTokenTTLSettingsToDefault(kc.client, []string{
+		settingsapi.AuthTokenDefaultTTLMinutes,
+		settingsapi.AuthTokenMaxTTLMinutes,
+		settingsapi.KubeconfigDefaultTTLMinutes,
+		settingsapi.KubeconfigMaxTTLMinutes,
+	}))
+
+	require.NoError(kc.T(), extsettingsapi.UpdateGlobalSetting(kc.client, settingsapi.AuthTokenMaxTTLMinutes, strconv.FormatInt(129600, 10)))
+	require.NoError(kc.T(), extsettingsapi.UpdateGlobalSetting(kc.client, settingsapi.KubeconfigDefaultTTLMinutes, strconv.FormatInt(259200, 10)))
+	require.NoError(kc.T(), extsettingsapi.UpdateGlobalSetting(kc.client, settingsapi.KubeconfigMaxTTLMinutes, strconv.FormatInt(259200, 10)))
+	require.NoError(kc.T(), settingsapi.VerifyGlobalSettingValue(kc.client, settingsapi.AuthTokenMaxTTLMinutes, "129600"))
+	require.NoError(kc.T(), settingsapi.VerifyGlobalSettingValue(kc.client, settingsapi.KubeconfigDefaultTTLMinutes, "259200"))
+	require.NoError(kc.T(), settingsapi.VerifyGlobalSettingValue(kc.client, settingsapi.KubeconfigMaxTTLMinutes, "259200"))
+
+	v3Token, credential, err := v3tokenapi.GetV3KubeconfigToken(kc.client, extclusterapi.LocalCluster)
+	require.NoError(kc.T(), err)
+	require.Equal(kc.T(), int64(7776000000), v3Token.TTLMillis)
+	require.NoError(kc.T(), tokenapi.VerifyExpiresAtMatchesTTLMillis(v3Token.ExpiresAt, 7776000000))
+	require.NoError(kc.T(), v3tokenapi.VerifyV3TokenAuthenticates(kc.client, credential))
+}
+
+func (kc *KubeconfigTokenTTLTestSuite) TestV3KubeconfigBothKubeconfigSettingsZeroUsesGeneralMax() {
+	subSession := kc.session.NewSession()
+	defer subSession.Cleanup()
+
+	log.Info("Verifying that a v3 kubeconfig token with both kubeconfig settings at 0 is limited by the 90 day general max, and authenticates")
+
+	require.NoError(kc.T(), settingsapi.ResetTokenTTLSettingsToDefault(kc.client, []string{
+		settingsapi.AuthTokenDefaultTTLMinutes,
+		settingsapi.AuthTokenMaxTTLMinutes,
+		settingsapi.KubeconfigDefaultTTLMinutes,
+		settingsapi.KubeconfigMaxTTLMinutes,
+	}))
+
+	require.NoError(kc.T(), extsettingsapi.UpdateGlobalSetting(kc.client, settingsapi.AuthTokenMaxTTLMinutes, strconv.FormatInt(129600, 10)))
+	require.NoError(kc.T(), extsettingsapi.UpdateGlobalSetting(kc.client, settingsapi.KubeconfigDefaultTTLMinutes, strconv.FormatInt(0, 10)))
+	require.NoError(kc.T(), extsettingsapi.UpdateGlobalSetting(kc.client, settingsapi.KubeconfigMaxTTLMinutes, strconv.FormatInt(0, 10)))
+	require.NoError(kc.T(), settingsapi.VerifyGlobalSettingValue(kc.client, settingsapi.AuthTokenMaxTTLMinutes, "129600"))
+	require.NoError(kc.T(), settingsapi.VerifyGlobalSettingValue(kc.client, settingsapi.KubeconfigDefaultTTLMinutes, "0"))
+	require.NoError(kc.T(), settingsapi.VerifyGlobalSettingValue(kc.client, settingsapi.KubeconfigMaxTTLMinutes, "0"))
+
+	v3Token, credential, err := v3tokenapi.GetV3KubeconfigToken(kc.client, extclusterapi.LocalCluster)
+	require.NoError(kc.T(), err)
+	require.Equal(kc.T(), int64(7776000000), v3Token.TTLMillis)
+	require.NoError(kc.T(), tokenapi.VerifyExpiresAtMatchesTTLMillis(v3Token.ExpiresAt, 7776000000))
+	require.NoError(kc.T(), v3tokenapi.VerifyV3TokenAuthenticates(kc.client, credential))
+}
+
+func (kc *KubeconfigTokenTTLTestSuite) TestKubeconfigMaxOfZero() {
+	subSession := kc.session.NewSession()
+	defer subSession.Cleanup()
+
+	log.Info("Verifying that a kubeconfig max of 0 with a general max of 129600 rejects a TTL above 7776000 and accepts a TTL of 7776000")
+
+	require.NoError(kc.T(), settingsapi.ResetTokenTTLSettingsToDefault(kc.client, []string{
+		settingsapi.AuthTokenDefaultTTLMinutes,
+		settingsapi.AuthTokenMaxTTLMinutes,
+		settingsapi.KubeconfigDefaultTTLMinutes,
+		settingsapi.KubeconfigMaxTTLMinutes,
+	}))
+
+	require.NoError(kc.T(), extsettingsapi.UpdateGlobalSetting(kc.client, settingsapi.AuthTokenMaxTTLMinutes, strconv.FormatInt(129600, 10)))
+	require.NoError(kc.T(), extsettingsapi.UpdateGlobalSetting(kc.client, settingsapi.KubeconfigMaxTTLMinutes, strconv.FormatInt(0, 10)))
+	require.NoError(kc.T(), settingsapi.VerifyGlobalSettingValue(kc.client, settingsapi.AuthTokenMaxTTLMinutes, "129600"))
+	require.NoError(kc.T(), settingsapi.VerifyGlobalSettingValue(kc.client, settingsapi.KubeconfigMaxTTLMinutes, "0"))
+
+	kubeconfigCountBefore, tokenCountBefore, err := kubeconfigapi.FetchKubeconfigsAndBackingTokensCount(kc.client)
+	require.NoError(kc.T(), err)
+	ttlSecondsReject := int64(15552000)
+	_, err = kubeconfigapi.CreateKubeconfig(kc.client, []string{extclusterapi.LocalCluster}, "", &ttlSecondsReject)
+	require.Error(kc.T(), err)
+	require.True(kc.T(), k8serrors.IsBadRequest(err), "expected HTTP 400, got: %s", err)
+	require.Contains(kc.T(), err.Error(), "spec.ttl 15552000 exceeds max ttl 7776000")
+
+	kubeconfigCountAfter, tokenCountAfter, err := kubeconfigapi.FetchKubeconfigsAndBackingTokensCount(kc.client)
+	require.NoError(kc.T(), err)
+	require.Equal(kc.T(), kubeconfigCountBefore, kubeconfigCountAfter, "no new kubeconfig should have been created")
+	require.Equal(kc.T(), tokenCountBefore, tokenCountAfter, "no new backing ext.Token should have been created")
+
+	ttlSecondsAccept := int64(7776000)
+	kubeconfig, err := kubeconfigapi.CreateKubeconfig(kc.client, []string{extclusterapi.LocalCluster}, "", &ttlSecondsAccept)
+	require.NoError(kc.T(), err)
+	require.Equal(kc.T(), int64(7776000), kubeconfig.Spec.TTL)
+
+	backingToken, err := kubeconfigapi.GetFirstBackingExtToken(kc.client, kubeconfig.Name)
+	require.NoError(kc.T(), err)
+	require.Equal(kc.T(), int64(7776000000), backingToken.Spec.TTL)
+	require.NoError(kc.T(), tokenapi.VerifyExpiresAtMatchesTTL(backingToken.Status.ExpiresAt, 90*24*time.Hour))
+}
+
+func (kc *KubeconfigTokenTTLTestSuite) TestV3KubeconfigMaxOfZeroCappedByGeneralMax() {
+	subSession := kc.session.NewSession()
+	defer subSession.Cleanup()
+
+	log.Info("Verifying that a v3 kubeconfig token with a 180 day kubeconfig default and a kubeconfig max of 0 is capped to the 90 day general max, and authenticates")
+
+	require.NoError(kc.T(), settingsapi.ResetTokenTTLSettingsToDefault(kc.client, []string{
+		settingsapi.AuthTokenDefaultTTLMinutes,
+		settingsapi.AuthTokenMaxTTLMinutes,
+		settingsapi.KubeconfigDefaultTTLMinutes,
+		settingsapi.KubeconfigMaxTTLMinutes,
+	}))
+
+	require.NoError(kc.T(), extsettingsapi.UpdateGlobalSetting(kc.client, settingsapi.AuthTokenMaxTTLMinutes, strconv.FormatInt(129600, 10)))
+	require.NoError(kc.T(), extsettingsapi.UpdateGlobalSetting(kc.client, settingsapi.KubeconfigDefaultTTLMinutes, strconv.FormatInt(259200, 10)))
+	require.NoError(kc.T(), extsettingsapi.UpdateGlobalSetting(kc.client, settingsapi.KubeconfigMaxTTLMinutes, strconv.FormatInt(0, 10)))
+	require.NoError(kc.T(), settingsapi.VerifyGlobalSettingValue(kc.client, settingsapi.AuthTokenMaxTTLMinutes, "129600"))
+	require.NoError(kc.T(), settingsapi.VerifyGlobalSettingValue(kc.client, settingsapi.KubeconfigDefaultTTLMinutes, "259200"))
+	require.NoError(kc.T(), settingsapi.VerifyGlobalSettingValue(kc.client, settingsapi.KubeconfigMaxTTLMinutes, "0"))
+
+	v3Token, credential, err := v3tokenapi.GetV3KubeconfigToken(kc.client, extclusterapi.LocalCluster)
+	require.NoError(kc.T(), err)
+	require.Equal(kc.T(), int64(7776000000), v3Token.TTLMillis)
+	require.NoError(kc.T(), tokenapi.VerifyExpiresAtMatchesTTLMillis(v3Token.ExpiresAt, 7776000000))
+	require.NoError(kc.T(), v3tokenapi.VerifyV3TokenAuthenticates(kc.client, credential))
 }
 
 func TestKubeconfigTokenTTLTestSuite(t *testing.T) {
