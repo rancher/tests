@@ -1,6 +1,6 @@
 # Ext Kubeconfigs Test Suite (Public API)
 
-This repository contains Golang automation tests for Ext Kubeconfigs (Public API).
+This package contains Golang automation tests for Ext Kubeconfigs (Public API).
 
 ## Pre-requisites
 
@@ -10,10 +10,10 @@ This repository contains Golang automation tests for Ext Kubeconfigs (Public API
 
 Your GO suite should be set to `-run ^Test<TestSuite>$`
 
-- To run the kubeconfigs_test.go, set the GO suite to `-run ^TestExtKubeconfigTestSuite$`
+- To run the kubeconfigs_exttoken_test.go, set the GO suite to `-run ^TestExtKubeconfigExtTokenTestSuite$`
 - To run the kubeconfigs_watchlist_test.go set the GO suite to `-run ^TestKubeconfigWatchListTestSuite$`
 
-In your config file for ***TestExtKubeconfigTestSuite***, set the following:
+In your config file for ***TestExtKubeconfigExtTokenTestSuite*** and ***TestExtKubeconfigV3TokenTestSuite*** set the following:
 
 ```yaml
 rancher:
@@ -65,7 +65,7 @@ sshPath:
  sshPath: "<Your ssh path>"
 ```
 
-In your config file for ***TestKubeconfigWatchListTestSuite***, set the following:
+In your config file for ***TestKubeconfigWatchListTestSuite*** and ***TestExtKubeconfigTTLTestSuite***, set the following:
 ```yaml
 rancher:
   host: "rancher_server_address"
